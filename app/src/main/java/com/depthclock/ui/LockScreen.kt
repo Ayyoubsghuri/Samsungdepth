@@ -12,6 +12,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
@@ -67,6 +69,8 @@ import androidx.compose.ui.unit.sp
 import com.depthclock.ClockColor
 import com.depthclock.ClockConfig
 import com.depthclock.ClockStyle
+import com.depthclock.Prefs
+import com.depthclock.wallpaper.PhotoLayout
 import com.depthclock.media.Track
 import com.depthclock.wallpaper.DepthWallpaper
 import kotlinx.coroutines.delay
@@ -115,11 +119,6 @@ fun LockScreen(
     val painter = remember { ClockPainter(density.density) }
     val background = remember(wallpaper) { wallpaper.background.asImageBitmap() }
     val foreground = remember(wallpaper) { wallpaper.foreground?.asImageBitmap() }
-    val frosted = remember(wallpaper) { wallpaper.frosted.asImageBitmap() }
-    val clockColor = when (clock.color) {
-        ClockColor.Auto -> wallpaper.accent
-        else -> clock.color.argb.toInt()
-    }
     val typeface = remember(clock.font) { clock.font.typeface(context) }
 
     val rootCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -134,15 +133,25 @@ fun LockScreen(
     ) {
         val w = constraints.maxWidth.toFloat()
         val h = constraints.maxHeight.toFloat()
-        // Cover-crop the screen-sized wallpaper into this box.
-        val scale = max(w / wallpaper.background.width, h / wallpaper.background.height)
-        val dw = wallpaper.background.width * scale
-        val dh = wallpaper.background.height * scale
-        val dst = Rect((w - dw) / 2, (h - dh) / 2, (w + dw) / 2, (h + dh) / 2)
+        val photo = PhotoLayout.photoRect(wallpaper.background.width, wallpaper.background.height, w, h, clock)
+        val dst = Rect(photo.left, photo.top, photo.right, photo.bottom)
+        // What's on screen, blurred: feeds the glass clock, and (blurred more) the cards.
+        val backdropBmp = remember(wallpaper, photo, w, h) { PhotoLayout.backdrop(wallpaper.blurred, photo, w, h) }
+        val backdrop = remember(backdropBmp) { backdropBmp.asImageBitmap() }
+        val frosted = remember(backdropBmp) { PhotoLayout.frosted(backdropBmp).asImageBitmap() }
+        // Light photo behind the clock (white studio, sky...): use dark numerals and text, like iOS.
+        val light = remember(backdropBmp, clock.top, clock.height) {
+            PhotoLayout.lightShare(backdropBmp, clock.top, clock.top + clock.height) > 0.35f
+        }
+        val clockColor = when (clock.color) {
+            ClockColor.Auto -> if (light) darken(wallpaper.accent) else wallpaper.accent
+            else -> clock.color.argb.toInt()
+        }
+        val screen = Rect(0f, 0f, w, h)
         val clockTop = clock.top * h
         val unlockDistance = h * 0.18f
 
-        CompositionLocalProvider(LocalBackdrop provides Backdrop(frosted, dst) { rootCoords.value }) {
+        CompositionLocalProvider(LocalBackdrop provides Backdrop(frosted, screen) { rootCoords.value }) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -151,7 +160,18 @@ fun LockScreen(
                         alpha = 1f - (abs(drag.value) / (h * 0.5f)).coerceIn(0f, 1f)
                     }
                     .then(
-                        if (editing) Modifier else Modifier.pointerInput(Unit) {
+                        if (editing) Modifier.pointerInput(w, h) {
+                            // Pinch to zoom the photo, drag to move it.
+                            detectTransformGestures { _, pan, zoom, _ ->
+                                Prefs.updateClock {
+                                    it.copy(
+                                        photoScale = (it.photoScale * zoom).coerceIn(0.4f, 3f),
+                                        photoX = (it.photoX + pan.x / w).coerceIn(-1f, 1f),
+                                        photoY = (it.photoY + pan.y / h).coerceIn(-1f, 1f),
+                                    )
+                                }
+                            }
+                        } else Modifier.pointerInput(Unit) {
                             detectVerticalDragGestures(
                                 onDragEnd = {
                                     scope.launch {
@@ -172,11 +192,16 @@ fun LockScreen(
             ) {
                 // Wallpaper, clock, then the subject on top so the clock tucks behind it.
                 Canvas(Modifier.fillMaxSize()) {
+                    // Blur fills any area the zoomed-out photo doesn't cover.
                     drawImage(
-                        background,
-                        dstOffset = IntOffset(dst.left.toInt(), dst.top.toInt()),
-                        dstSize = androidx.compose.ui.unit.IntSize(dst.width.toInt(), dst.height.toInt()),
+                        backdrop,
+                        srcOffset = IntOffset.Zero,
+                        srcSize = androidx.compose.ui.unit.IntSize(backdrop.width, backdrop.height),
+                        dstOffset = IntOffset.Zero,
+                        dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()),
+                        filterQuality = FilterQuality.Low,
                     )
+                    drawIntoCanvas { c -> drawPhoto(c.nativeCanvas, wallpaper.background, photo, w, h) }
                     painter.layout(
                         timeText, typeface,
                         centerX = size.width / 2, top = clockTop,
@@ -184,8 +209,8 @@ fun LockScreen(
                     )
                     drawIntoCanvas { c ->
                         painter.draw(
-                            c.nativeCanvas, clock.style, clockColor, clock.opacity, wallpaper.blurred,
-                            android.graphics.RectF(dst.left, dst.top, dst.right, dst.bottom),
+                            c.nativeCanvas, clock.style, clockColor, clock.opacity, backdropBmp,
+                            android.graphics.RectF(0f, 0f, w, h), light,
                         )
                     }
                     if (clock.depth && foreground != null) {
@@ -200,9 +225,12 @@ fun LockScreen(
                 // Date line above the clock.
                 Text(
                     dateText,
-                    color = if (clock.style == ClockStyle.Solid && clock.color == ClockColor.Black) Color(0xFF111111)
-                    else if (clock.color == ClockColor.White) Color.White.copy(alpha = 0.92f)
-                    else Color(clockColor),
+                    color = when {
+                        clock.color == ClockColor.Black -> Color(0xFF111111)
+                        clock.color == ClockColor.White && light -> Color(0xFF1C1C1E)
+                        clock.color == ClockColor.White -> Color.White.copy(alpha = 0.92f)
+                        else -> Color(clockColor)
+                    },
                     fontFamily = Inter,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 21.sp,
@@ -275,4 +303,47 @@ private fun RoundButton(icon: ImageVector, active: Boolean, onClick: () -> Unit)
     ) {
         Icon(icon, null, tint = if (active) Color.Black else Color.White, modifier = Modifier.size(26.dp))
     }
+}
+
+private fun darken(color: Int): Int {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(color, hsv)
+    hsv[1] = (hsv[1] * 1.2f).coerceAtMost(0.6f)
+    hsv[2] = 0.22f
+    return android.graphics.Color.HSVToColor(hsv)
+}
+
+private val photoPaint = android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)
+private val fadePaint = android.graphics.Paint().apply {
+    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN)
+}
+
+/** Draws the sharp photo; edges that end inside the screen fade softly into the stretched fill. */
+private fun drawPhoto(canvas: android.graphics.Canvas, bmp: android.graphics.Bitmap, r: android.graphics.RectF, w: Float, h: Float) {
+    val fade = 0.05f * h
+    if (r.top <= 0.5f && r.left <= 0.5f && r.right >= w - 0.5f) {
+        canvas.drawBitmap(bmp, null, r, photoPaint)
+        return
+    }
+    val layer = canvas.saveLayer(0f, 0f, w, h, null)
+    canvas.drawBitmap(bmp, null, r, photoPaint)
+    if (r.top > 0.5f) {
+        fadePaint.shader = android.graphics.LinearGradient(
+            0f, r.top, 0f, r.top + fade, 0, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(0f, r.top, w, r.top + fade, fadePaint)
+    }
+    if (r.left > 0.5f) {
+        fadePaint.shader = android.graphics.LinearGradient(
+            r.left, 0f, r.left + fade, 0f, 0, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(r.left, 0f, r.left + fade, h, fadePaint)
+    }
+    if (r.right < w - 0.5f) {
+        fadePaint.shader = android.graphics.LinearGradient(
+            r.right, 0f, r.right - fade, 0f, 0, android.graphics.Color.BLACK, android.graphics.Shader.TileMode.CLAMP,
+        )
+        canvas.drawRect(r.right - fade, 0f, r.right, h, fadePaint)
+    }
+    canvas.restoreToCount(layer)
 }

@@ -8,11 +8,13 @@ A lock screen for Samsung (One UI) phones in the style of the iOS lock screen. T
 - **Depth effect.** Pick any photo. ML Kit Subject Segmentation (on-device, through Google Play services) cuts out the subject, and the clock is drawn between the photo and the subject.
 - **iOS glass clock.** The tall condensed numerals have round colon dots. They are frosted glass: a blurred, brightened copy of the wallpaper with beveled light rims and a soft shadow. There are three styles (**Glass**, **Tinted** and **Solid**), four fonts, and eight colours, including **Auto**, which picks a colour from the wallpaper. You can set the size, the position and the opacity.
 - **Now Playing on the lock screen.** It works with the **Aurora** music player (the MusicPlayer repo). It shows the artwork, title and artist, a progress bar you can drag to seek, elapsed and remaining time, and previous, play/pause and next buttons. Tap the artwork or the title to unlock and open the player.
+- **Photo placement like iOS.** The whole photo is kept. A new photo is automatically zoomed out so the subject starts about a quarter of the way down, leaving room for the clock, and the photo's edge colours fill the space above it. In Customize you can pinch and drag the photo, or tap **Fit subject** or **Fill screen**.
+- **Readable on light photos.** On a light background the glass turns smoky and the date turns dark.
 - **Flashlight and camera buttons**, a home indicator, and **swipe up to unlock**.
 - **Security is unchanged.** The screen is shown *over* Samsung's keyguard, so swiping up opens Samsung's own PIN, pattern or fingerprint unlock.
 
 ## Install and set up
-1. Install `release/DepthClock-1.3.apk`.
+1. Install `release/DepthClock-1.4.apk`.
 2. Open **Depth Clock** and tap **Choose photo**. A photo with a clear subject and open sky behind the clock area works best.
 3. Under **Permissions**, allow:
    - **Display over other apps**: required to show the lock screen.

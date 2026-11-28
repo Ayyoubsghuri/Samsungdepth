@@ -30,6 +30,11 @@ data class ClockConfig(
     val depth: Boolean = true,
     /** Opacity of the clock fill (Solid and Tinted). */
     val opacity: Float = 0.9f,
+    /** Photo zoom: 1 fills the screen, smaller shrinks it toward the bottom. */
+    val photoScale: Float = 1f,
+    /** Photo offset, as fractions of the screen size. */
+    val photoX: Float = 0f,
+    val photoY: Float = 0f,
 )
 
 data class LockOptions(
@@ -60,6 +65,9 @@ object Prefs {
             height = sp.getFloat("height", d.height).let { if (it == 0.21f) d.height else it },
             depth = sp.getBoolean("depth", d.depth),
             opacity = sp.getFloat("opacity", d.opacity),
+            photoScale = sp.getFloat("photoScale", d.photoScale),
+            photoX = sp.getFloat("photoX", d.photoX),
+            photoY = sp.getFloat("photoY", d.photoY),
         )
         val o = LockOptions()
         _options.value = LockOptions(
@@ -76,6 +84,7 @@ object Prefs {
             .putString("style", c.style.name).putString("font", c.font.name).putString("color", c.color.name)
             .putFloat("top", c.top).putFloat("height", c.height).putBoolean("depth", c.depth)
             .putFloat("opacity", c.opacity)
+            .putFloat("photoScale", c.photoScale).putFloat("photoX", c.photoX).putFloat("photoY", c.photoY)
             .apply()
     }
 

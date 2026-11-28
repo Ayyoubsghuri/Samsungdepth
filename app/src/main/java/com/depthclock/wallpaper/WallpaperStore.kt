@@ -31,6 +31,19 @@ class DepthWallpaper(
 ) {
     /** An even more blurred copy for the glass cards, so no shapes show through (like iOS). */
     val frosted: Bitmap by lazy { Blur.frosted(background) }
+
+    /** Top of the subject as a fraction of the photo height, or null when there is no subject. */
+    val subjectTop: Float? by lazy {
+        val fg = foreground ?: return@lazy null
+        val small = Bitmap.createScaledBitmap(fg, (fg.width / 8).coerceAtLeast(1), (fg.height / 8).coerceAtLeast(1), true)
+        val minCount = (small.width / 40).coerceAtLeast(2)
+        for (y in 0 until small.height) {
+            var n = 0
+            for (x in 0 until small.width) if ((small.getPixel(x, y) ushr 24) > 128) n++
+            if (n >= minCount) return@lazy y.toFloat() / small.height
+        }
+        null
+    }
 }
 
 object WallpaperStore {

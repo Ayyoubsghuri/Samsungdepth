@@ -41,7 +41,8 @@ object DepthProcessor {
         } catch (e: Exception) {
             return@withContext Result.Failed("Couldn't open that picture (${e.message})")
         }
-        val background = centerCrop(photo, sw, sh)
+        // Keep the whole photo (scaled so it can just fill the screen) so it can be zoomed out later.
+        val background = fitToCover(photo, sw, sh)
 
         val foreground = try {
             cutOutSubject(context, background)
@@ -75,14 +76,10 @@ object DepthProcessor {
                 ?: error("unsupported image")
         }.copy(Bitmap.Config.ARGB_8888, false)
 
-    private fun centerCrop(src: Bitmap, w: Int, h: Int): Bitmap {
-        val scale = max(w.toFloat() / src.width, h.toFloat() / src.height)
-        val m = Matrix().apply {
-            setScale(scale, scale)
-            postTranslate((w - src.width * scale) / 2f, (h - src.height * scale) / 2f)
-        }
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        Canvas(out).drawBitmap(src, m, Paint(Paint.FILTER_BITMAP_FLAG))
+    private fun fitToCover(src: Bitmap, w: Int, h: Int): Bitmap {
+        val scale = max(w.toFloat() / src.width, h.toFloat() / src.height).coerceAtMost(1f)
+        val out = Bitmap.createBitmap((src.width * scale).toInt(), (src.height * scale).toInt(), Bitmap.Config.ARGB_8888)
+        Canvas(out).drawBitmap(src, Matrix().apply { setScale(scale, scale) }, Paint(Paint.FILTER_BITMAP_FLAG))
         return out
     }
 

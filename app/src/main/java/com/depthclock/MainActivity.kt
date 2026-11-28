@@ -134,6 +134,12 @@ private fun SetupScreen(resumes: Int) {
         scope.launch {
             val r = DepthProcessor.process(context, uri, options.setSystemWallpaper)
             busy = false
+            // New photo: place it so the subject starts below the clock, like the iOS examples.
+            WallpaperStore.wallpaper.value?.let { wp ->
+                val (sw, sh) = ScreenSize.of(context)
+                val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, sw.toFloat(), sh.toFloat())
+                Prefs.updateClock { it.copy(photoScale = s, photoX = 0f, photoY = 0f) }
+            }
             message = when (r) {
                 is DepthProcessor.Result.Done ->
                     if (r.subjectFound) "Done — the clock now sits behind the subject."

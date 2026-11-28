@@ -46,6 +46,25 @@ class ClockPainter(private val density: Float) {
             )))
         })
     }
+    private val milk = ColorMatrixColorFilter(ColorMatrix().apply {
+        setSaturation(0.85f)
+        postConcat(ColorMatrix(floatArrayOf(
+            0.72f, 0f, 0f, 0f, 72f,
+            0f, 0.72f, 0f, 0f, 72f,
+            0f, 0f, 0.72f, 0f, 72f,
+            0f, 0f, 0f, 1f, 0f,
+        )))
+    })
+    /** Darker, smoky glass for light photos. */
+    private val smoke = ColorMatrixColorFilter(ColorMatrix().apply {
+        setSaturation(0.8f)
+        postConcat(ColorMatrix(floatArrayOf(
+            0.62f, 0f, 0f, 0f, 0f,
+            0f, 0.62f, 0f, 0f, 0f,
+            0f, 0f, 0.62f, 0f, 0f,
+            0f, 0f, 0f, 1f, 0f,
+        )))
+    })
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
     private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
@@ -130,6 +149,8 @@ class ClockPainter(private val density: Float) {
         opacity: Float,
         backdrop: Bitmap,
         backdropDst: RectF,
+        /** The photo behind the clock is light: glass turns smoky so it stays readable. */
+        light: Boolean = false,
     ) {
         val d = density
         val strokeScale = (bounds.height() / (180f * d)).coerceIn(0.6f, 1.8f)
@@ -153,12 +174,13 @@ class ClockPainter(private val density: Float) {
         val layer = canvas.saveLayer(bounds.left - 4, bounds.top - 4, bounds.right + 4, bounds.bottom + 4, null)
         canvas.drawPath(path, mask)
         bgDst.set(backdropDst)
+        frost.colorFilter = if (light) smoke else milk
         canvas.drawBitmap(backdrop, null, bgDst, frost)
         canvas.restoreToCount(layer)
 
         // 2. Tint, a little lighter at the top like light coming through glass.
-        val tintTop = if (style == ClockStyle.Tinted) 0.62f * opacity else 0.22f
-        val tintBottom = if (style == ClockStyle.Tinted) 0.42f * opacity else 0.06f
+        val tintTop = if (style == ClockStyle.Tinted) 0.62f * opacity else if (light) 0.10f else 0.22f
+        val tintBottom = if (style == ClockStyle.Tinted) 0.42f * opacity else if (light) 0.04f else 0.06f
         fill.shader = LinearGradient(
             0f, bounds.top, 0f, bounds.bottom,
             withAlpha(color, tintTop), withAlpha(color, tintBottom), Shader.TileMode.CLAMP,

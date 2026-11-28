@@ -101,7 +101,10 @@ class LockActivity : ComponentActivity(), LockActions {
                 editing = editing,
                 actions = this,
                 editPanel = {
-                    EditPanel(clock, hasSubject = wp.foreground != null, accent = wp.accent, onDone = ::finishQuietly)
+                    EditPanel(
+                        clock, hasSubject = wp.foreground != null, accent = wp.accent,
+                        onAutoFit = { autoFit(wp) }, onDone = ::finishQuietly,
+                    )
                 },
             )
         }
@@ -118,6 +121,12 @@ class LockActivity : ComponentActivity(), LockActions {
         unregisterReceiver(unlockedReceiver)
         NowPlaying.release()
         super.onDestroy()
+    }
+
+    private fun autoFit(wp: com.depthclock.wallpaper.DepthWallpaper) {
+        val d = window.decorView
+        val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, d.width.toFloat(), d.height.toFloat())
+        Prefs.updateClock { it.copy(photoScale = s, photoX = 0f, photoY = 0f) }
     }
 
     override fun unlock() {

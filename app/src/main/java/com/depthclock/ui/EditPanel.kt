@@ -42,7 +42,7 @@ import com.depthclock.Prefs
 
 /** The "Customize" sheet shown over the live lock screen. Every change applies immediately. */
 @Composable
-fun EditPanel(clock: ClockConfig, hasSubject: Boolean, accent: Int, onDone: () -> Unit) {
+fun EditPanel(clock: ClockConfig, hasSubject: Boolean, accent: Int, onAutoFit: () -> Unit = {}, onDone: () -> Unit) {
     val shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
     Column(
         Modifier
@@ -56,6 +56,12 @@ fun EditPanel(clock: ClockConfig, hasSubject: Boolean, accent: Int, onDone: () -
             Text("Customize clock", color = Color.White, fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 18.sp)
             Spacer(Modifier.weight(1f))
             Pill("Done", selected = true, onClick = onDone)
+        }
+
+        Label("Photo — pinch or drag the picture above")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill("Fit subject", false, onClick = onAutoFit)
+            Pill("Fill screen", false) { Prefs.updateClock { it.copy(photoScale = 1f, photoX = 0f, photoY = 0f) } }
         }
 
         Label("Style")

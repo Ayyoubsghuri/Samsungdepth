@@ -67,6 +67,24 @@ class LockScreenshotTest {
         return DepthWallpaper(bg, fg, blurred, Blur.accent(blurred))
     }
 
+    /** A light studio portrait (3:4, not phone-shaped) whose head is near the top, like the user's photo. */
+    private fun studio(): DepthWallpaper {
+        val pw = 1500; val ph = 2000
+        val bg = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bg)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 0f, 0f, ph.toFloat(), Color.rgb(236, 234, 240), Color.rgb(170, 170, 176), Shader.TileMode.CLAMP)
+        c.drawRect(0f, 0f, pw.toFloat(), ph.toFloat(), p)
+        val fg = Bitmap.createBitmap(pw, ph, Bitmap.Config.ARGB_8888)
+        val f = Canvas(fg)
+        val body = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(22, 20, 22) }
+        f.drawOval(pw * 0.36f, ph * 0.06f, pw * 0.64f, ph * 0.34f, body)       // head
+        f.drawRoundRect(pw * 0.12f, ph * 0.36f, pw * 0.88f, ph * 1.1f, 220f, 220f, body) // torso
+        c.drawBitmap(fg, 0f, 0f, null)
+        val blurred = Blur.small(bg)
+        return DepthWallpaper(bg, fg, blurred, Blur.accent(blurred))
+    }
+
     private val noActions = object : LockActions {
         override fun unlock() {}
         override fun toggleTorch() {}
@@ -80,8 +98,7 @@ class LockScreenshotTest {
         playing = true, packageName = "com.aurora.player", sessionActivity = null,
     )
 
-    private fun shot(name: String, clock: ClockConfig, track: Track? = null, editing: Boolean = false) {
-        val wp = scene()
+    private fun shot(name: String, clock: ClockConfig, track: Track? = null, editing: Boolean = false, wp: DepthWallpaper = scene()) {
         rule.mainClock.autoAdvance = false // the lock screen clock ticks forever
         rule.setContent {
             LockScreen(wp, clock, track, torchOn = false, editing = editing, actions = noActions,
@@ -95,5 +112,16 @@ class LockScreenshotTest {
     @Test fun glassBoldMusic() = shot("glass_bold_music", ClockConfig(font = ClockFont.Bold), track.copy(shuffle = true))
     @Test fun solidBlack() = shot("solid_black", ClockConfig(style = ClockStyle.Solid, color = ClockColor.Black, font = ClockFont.Regular))
     @Test fun tintedAuto() = shot("tinted_auto", ClockConfig(style = ClockStyle.Tinted, color = ClockColor.Auto))
+    @Test fun studioFill() = shot("studio_fill", ClockConfig(font = ClockFont.Thin), track, wp = studio())
+    @Test fun studioAutoFit() {
+        val wp = studio()
+        val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, w.toFloat(), h.toFloat())
+        shot("studio_autofit", ClockConfig(font = ClockFont.Thin, photoScale = s), track, wp = wp)
+    }
+    @Test fun studioSolid() {
+        val wp = studio()
+        val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, w.toFloat(), h.toFloat())
+        shot("studio_solid", ClockConfig(style = ClockStyle.Solid, color = ClockColor.Black, font = ClockFont.Thin, photoScale = s), track, wp = wp)
+    }
     @Test fun editor() = shot("editor", ClockConfig(), editing = true)
 }
