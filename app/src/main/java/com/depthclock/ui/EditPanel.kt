@@ -3,6 +3,8 @@ package com.depthclock.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,14 +67,14 @@ fun EditPanel(clock: ClockConfig, hasSubject: Boolean, accent: Int, onAutoFit: (
         }
 
         Label("Style")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ClockStyle.entries.forEach { s ->
-                Pill(s.name, clock.style == s) { Prefs.updateClock { it.copy(style = s) } }
+                Pill(s.label, clock.style == s) { Prefs.updateClock { it.copy(style = s) } }
             }
         }
 
         Label("Font")
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ClockFont.entries.forEach { f ->
                 Pill(f.label, clock.font == f) { Prefs.updateClock { it.copy(font = f) } }
             }
@@ -102,7 +104,7 @@ fun EditPanel(clock: ClockConfig, hasSubject: Boolean, accent: Int, onAutoFit: (
 
         SliderRow("Size", clock.height, 0.10f..0.58f) { v -> Prefs.updateClock { it.copy(height = v) } }
         SliderRow("Position", clock.top, 0.04f..0.50f) { v -> Prefs.updateClock { it.copy(top = v) } }
-        if (clock.style != ClockStyle.Glass) {
+        if (clock.style == ClockStyle.Tinted || clock.style == ClockStyle.Solid) {
             SliderRow("Opacity", clock.opacity, 0.3f..1f) { v -> Prefs.updateClock { it.copy(opacity = v) } }
         }
 

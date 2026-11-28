@@ -47,6 +47,14 @@ class LockScreenshotTest {
         p.shader = RadialGradient(w * 0.7f, h * 0.18f, w * 0.5f, Color.argb(90, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
 
+        val rnd = java.util.Random(7)
+        repeat(60) {
+            val bx = rnd.nextFloat() * w; val by = rnd.nextFloat() * h * 0.5f; val br = 20f + rnd.nextFloat() * 70f
+            val bp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                shader = RadialGradient(bx, by, br, Color.argb(150, 255, 230 - rnd.nextInt(80), 200), Color.TRANSPARENT, Shader.TileMode.CLAMP)
+            }
+            c.drawCircle(bx, by, br, bp)
+        }
         val stripe = Paint().apply { color = Color.argb(110, 10, 10, 14) }
         for (i in 0 until 8) c.drawRect(i * 160f, h * 0.55f, i * 160f + 60f, h.toFloat(), stripe)
         val rock = Path().apply {
@@ -122,6 +130,13 @@ class LockScreenshotTest {
         val wp = studio()
         val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, w.toFloat(), h.toFloat())
         shot("studio_solid", ClockConfig(style = ClockStyle.Solid, color = ClockColor.Black, photoScale = s), track, wp = wp)
+    }
+    @Test fun liquid() = shot("liquid", ClockConfig(), track)
+    @Test fun liquidBold() = shot("liquid_bold", ClockConfig(font = ClockFont.RoundedBold))
+    @Test fun liquidStudio() {
+        val wp = studio()
+        val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, w.toFloat(), h.toFloat())
+        shot("liquid_studio", ClockConfig(photoScale = s, font = ClockFont.RoundedBold), track, wp = wp)
     }
     @Test fun editor() = shot("editor", ClockConfig(), editing = true)
 }

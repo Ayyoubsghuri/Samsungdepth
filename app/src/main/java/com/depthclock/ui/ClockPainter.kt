@@ -27,6 +27,10 @@ class ClockPainter(private val density: Float) {
 
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = BASE_SIZE }
     private val path = Path()
+
+    /** GPU liquid glass (Android 13+); older phones fall back to frosted glass. */
+    private val liquid: LiquidGlass? =
+        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { LiquidGlass() }.getOrNull() else null
     private val refPath = Path()
     private val bounds = RectF()
     private val refBounds = RectF()
@@ -163,6 +167,8 @@ class ClockPainter(private val density: Float) {
         backdropDst: RectF,
         /** The photo behind the clock is light: glass turns smoky so it stays readable. */
         light: Boolean = false,
+        photo: Bitmap? = null,
+        photoRect: RectF? = null,
     ) {
         val d = density
         val strokeScale = (bounds.height() / (180f * d)).coerceIn(0.6f, 1.8f)
@@ -175,6 +181,19 @@ class ClockPainter(private val density: Float) {
         canvas.translate(0f, (if (light) 2f else 4f) * d)
         canvas.drawPath(path, shadow)
         canvas.restore()
+
+        if (style == ClockStyle.Liquid && photo != null && photoRect != null && liquid != null) {
+            val lg = liquid!!
+            lg.prepare(path, bounds, key ?: Unit)
+            // White on a light photo becomes glossy black glass so it stays readable.
+            val tintAmount = when {
+                color == Color.WHITE -> if (light) 0.85f else 0.06f
+                else -> 0.35f * opacity
+            }
+            val tint = if (color == Color.WHITE && light) Color.rgb(12, 12, 16) else color
+            lg.draw(canvas, path, photo, photoRect, backdrop, backdropDst, tint, tintAmount, light)
+            return
+        }
 
         if (style == ClockStyle.Solid) {
             // Not flat: a gentle top-to-bottom gradient plus a faint bevel catches the light.

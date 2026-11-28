@@ -7,10 +7,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** How the clock numerals are painted. */
-enum class ClockStyle { Glass, Tinted, Solid }
+enum class ClockStyle(val label: String) { Liquid("Liquid"), Glass("Frosted"), Tinted("Tinted"), Solid("Solid") }
 
 /** Clock typefaces, all tall and condensed like the iOS lock screen clock. */
-enum class ClockFont(val label: String) { Rounded("Rounded"), Thin("Thin"), Regular("Regular"), Bold("Bold"), Classic("Classic") }
+enum class ClockFont(val label: String) { Rounded("Rounded"), RoundedBold("Rounded Bold"), Thin("Thin"), Regular("Regular"), Bold("Bold"), Classic("Classic") }
 
 /** Clock colours. [Auto] takes a colour from the wallpaper. */
 enum class ClockColor(val argb: Long) {
@@ -19,7 +19,7 @@ enum class ClockColor(val argb: Long) {
 }
 
 data class ClockConfig(
-    val style: ClockStyle = ClockStyle.Glass,
+    val style: ClockStyle = ClockStyle.Liquid,
     val font: ClockFont = ClockFont.Rounded,
     val color: ClockColor = ClockColor.White,
     /** Top of the clock, as a fraction of the screen height. */

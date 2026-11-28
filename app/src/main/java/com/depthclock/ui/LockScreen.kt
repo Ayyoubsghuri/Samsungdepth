@@ -207,12 +207,17 @@ fun LockScreen(
                         centerX = size.width / 2, top = clockTop,
                         maxWidth = size.width - 48.dp.toPx(), height = clock.height * size.height,
                         // Rounded: inflate a hairline font with round joins for even strokes and soft ends.
-                        rounding = if (clock.font == com.depthclock.ClockFont.Rounded) 0.012f * clock.height * size.height else 0f,
+                        rounding = when (clock.font) {
+                            com.depthclock.ClockFont.Rounded -> 0.012f
+                            com.depthclock.ClockFont.RoundedBold -> 0.034f
+                            else -> 0f
+                        } * clock.height * size.height,
                     )
                     drawIntoCanvas { c ->
                         painter.draw(
                             c.nativeCanvas, clock.style, clockColor, clock.opacity, backdropBmp,
                             android.graphics.RectF(0f, 0f, w, h), light,
+                            photo = wallpaper.background, photoRect = photo,
                         )
                     }
                     if (clock.depth && foreground != null) {

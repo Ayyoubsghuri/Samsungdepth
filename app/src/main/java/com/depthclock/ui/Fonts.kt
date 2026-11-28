@@ -20,7 +20,7 @@ private val cache = HashMap<ClockFont, Typeface>()
 
 fun ClockFont.typeface(context: Context): Typeface = cache.getOrPut(this) {
     val res = when (this) {
-        ClockFont.Rounded -> R.font.antonio_100
+        ClockFont.Rounded, ClockFont.RoundedBold -> R.font.antonio_100
         ClockFont.Thin -> R.font.antonio_300
         ClockFont.Regular -> R.font.antonio_500
         ClockFont.Bold -> R.font.antonio_700
