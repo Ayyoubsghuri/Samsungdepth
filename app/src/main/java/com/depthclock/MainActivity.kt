@@ -1,8 +1,6 @@
 package com.depthclock
 
 import android.Manifest
-import android.content.ComponentName
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -66,7 +64,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.depthclock.lock.LockActivity
 import com.depthclock.lock.LockService
-import com.depthclock.media.MediaListenerService
 import com.depthclock.media.NowPlaying
 import com.depthclock.media.Track
 import com.depthclock.ui.Inter
@@ -88,11 +85,20 @@ class MainActivity : ComponentActivity() {
         setContent { SetupScreen(resumes) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        NowPlaying.acquire(this)
+    }
+
     override fun onResume() {
         super.onResume()
         resumes++
-        NowPlaying.start(this)
         LockService.sync(this)
+    }
+
+    override fun onStop() {
+        NowPlaying.release()
+        super.onStop()
     }
 }
 
@@ -113,7 +119,10 @@ private fun SetupScreen(resumes: Int) {
 
     @Suppress("UNUSED_EXPRESSION") resumes // re-read permissions on every resume
     val overlay = Settings.canDrawOverlays(context)
-    val music = NowPlaying.hasAccess(context)
+    val audioPermission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO
+    else Manifest.permission.READ_EXTERNAL_STORAGE
+    val covers = context.checkSelfPermission(audioPermission) == PackageManager.PERMISSION_GRANTED
+    val auroraInstalled = remember(resumes) { NowPlaying.isPlayerInstalled(context) }
     val notifications = Build.VERSION.SDK_INT < 33 ||
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     val battery = context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)
@@ -134,6 +143,7 @@ private fun SetupScreen(resumes: Int) {
         }
     }
     val notifPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    val audioRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     Column(
         Modifier
@@ -231,8 +241,8 @@ private fun SetupScreen(resumes: Int) {
                     Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
                 )
             }
-            PermissionRow("Music on lock screen", "Notification access, to read what's playing", music) {
-                openNotificationAccess(context)
+            PermissionRow("Album covers", "\"Music and audio\", to show the cover of the playing song", covers) {
+                audioRequest.launch(audioPermission)
             }
             if (Build.VERSION.SDK_INT >= 33) {
                 PermissionRow("Notifications", "For the small \"Depth Clock is on\" notice", notifications) {
@@ -250,8 +260,8 @@ private fun SetupScreen(resumes: Int) {
 
         Section("Samsung tips")
         Text(
-            "• If \"Music on lock screen\" is greyed out, open Settings › Apps › Depth Clock, tap ⋮ › " +
-                "\"Allow restricted settings\", then try again (Android blocks this for apps installed from an APK).\n" +
+            (if (auroraInstalled) "• Music from the Aurora player shows on the lock screen with controls.\n"
+            else "• Install the Aurora music player to see your music on the lock screen.\n") +
                 "• Your PIN, pattern and fingerprint still protect the phone: swiping up opens Samsung's unlock.\n" +
                 "• Best results: a photo with a clear subject (person, pet, car, rock…) in the lower half, and sky behind the clock.",
             color = Color.White.copy(0.6f), fontFamily = Inter, fontSize = 13.sp, lineHeight = 19.sp,
@@ -267,16 +277,6 @@ private object NoActions : LockActions {
     override fun toggleTorch() {}
     override fun openCamera() {}
     override fun openPlayer(track: Track) {}
-}
-
-private fun openNotificationAccess(context: Context) {
-    val component = ComponentName(context, MediaListenerService::class.java)
-    val detail = if (Build.VERSION.SDK_INT >= 30) {
-        Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
-            .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component.flattenToString())
-    } else null
-    val list = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-    runCatching { context.startActivity(detail ?: list) }.onFailure { runCatching { context.startActivity(list) } }
 }
 
 @Composable

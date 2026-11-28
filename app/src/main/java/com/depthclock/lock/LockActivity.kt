@@ -68,7 +68,7 @@ class LockActivity : ComponentActivity(), LockActions {
         }
 
         editing = intent.getBooleanExtra(EXTRA_EDIT, false)
-        NowPlaying.start(this)
+        NowPlaying.acquire(this)
         val initial = WallpaperStore.ensureLoaded(this)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -116,6 +116,7 @@ class LockActivity : ComponentActivity(), LockActions {
     override fun onDestroy() {
         cameraManager.unregisterTorchCallback(torchCallback)
         unregisterReceiver(unlockedReceiver)
+        NowPlaying.release()
         super.onDestroy()
     }
 

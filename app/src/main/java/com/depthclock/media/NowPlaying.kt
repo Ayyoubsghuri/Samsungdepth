@@ -4,17 +4,25 @@ import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
-import android.media.MediaMetadata
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
-import android.os.Handler
-import android.os.Looper
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
 import android.os.SystemClock
-import android.provider.Settings
+import android.util.Size
+import androidx.media3.common.C
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class Track(
     val title: String,
@@ -37,118 +45,122 @@ data class Track(
 }
 
 /**
- * Follows the media session of whatever app is playing music (Aurora, Spotify, YouTube Music...)
- * and exposes it as a [Track], plus transport controls for the lock screen card.
+ * Connects to the Aurora music player's media session (a public, permission-free API) while a
+ * lock screen is showing, and exposes the current song as a [Track] plus transport controls.
+ *
+ * Reading *any* app's music would need notification access, which Play Protect blocks for
+ * apps installed from an APK, so this talks to Aurora directly instead.
  */
 object NowPlaying {
+    const val PLAYER_PACKAGE = "com.aurora.player"
+    private val PLAYER_SERVICE = ComponentName(PLAYER_PACKAGE, "com.aurora.player.playback.PlaybackService")
+
     private val _track = MutableStateFlow<Track?>(null)
     val track: StateFlow<Track?> = _track.asStateFlow()
 
-    private val main = Handler(Looper.getMainLooper())
-    private var manager: MediaSessionManager? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var users = 0
+    private var future: ListenableFuture<MediaController>? = null
     private var controller: MediaController? = null
-    private var component: ComponentName? = null
-    private var listening = false
+    private var appContext: Context? = null
+    private var artJob: Job? = null
+    private var artUri: Uri? = null
+    private var art: Bitmap? = null
 
-    fun hasAccess(context: Context): Boolean {
-        val flat = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners") ?: return false
-        val me = ComponentName(context, MediaListenerService::class.java)
-        return flat.split(':').any { ComponentName.unflattenFromString(it) == me }
-    }
+    fun isPlayerInstalled(context: Context): Boolean =
+        runCatching { context.packageManager.getPackageInfo(PLAYER_PACKAGE, 0) }.isSuccess
 
-    /** Safe to call repeatedly; does nothing until notification access is granted. */
-    fun start(context: Context) {
+    /** Call from the main thread when a screen that shows music appears; pair with [release]. */
+    fun acquire(context: Context) {
+        users++
+        if (future != null) return
         val app = context.applicationContext
-        if (listening || !hasAccess(app)) return
-        val msm = app.getSystemService(MediaSessionManager::class.java) ?: return
-        val component = ComponentName(app, MediaListenerService::class.java)
-        try {
-            msm.addOnActiveSessionsChangedListener(sessionsListener, component, main)
-            manager = msm
-            this.component = component
-            listening = true
-            pick(msm.getActiveSessions(component))
-        } catch (_: SecurityException) {
-            listening = false
-        }
-    }
-
-    private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { pick(it.orEmpty()) }
-
-    private fun pick(sessions: List<MediaController>) {
-        val best = sessions.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }
-            ?: controller?.takeIf { cur -> sessions.any { it.sessionToken == cur.sessionToken } }
-            ?: sessions.firstOrNull { it.metadata != null && it.playbackState?.state == PlaybackState.STATE_PAUSED }
-        if (best?.sessionToken != controller?.sessionToken) {
-            controller?.unregisterCallback(callback)
-            controller = best
-            best?.registerCallback(callback, main)
-        }
-        publish()
-    }
-
-    private val callback = object : MediaController.Callback() {
-        override fun onMetadataChanged(metadata: MediaMetadata?) = publish()
-        override fun onPlaybackStateChanged(state: PlaybackState?) {
-            // Another app may have started playing while this one paused.
-            val msm = manager
-            val cn = component
-            if (state?.state != PlaybackState.STATE_PLAYING && msm != null && cn != null) {
-                runCatching { pick(msm.getActiveSessions(cn)) }.onFailure { publish() }
-            } else publish()
-        }
-        override fun onSessionDestroyed() {
-            controller?.unregisterCallback(this)
-            controller = null
+        appContext = app
+        if (!isPlayerInstalled(app)) return
+        val f = MediaController.Builder(app, SessionToken(app, PLAYER_SERVICE)).buildAsync()
+        future = f
+        f.addListener({
+            val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+            if (future !== f) { c.release(); return@addListener }
+            controller = c
+            c.addListener(listener)
             publish()
-        }
+        }, { scope.launch { it.run() } })
+    }
+
+    fun release() {
+        users = (users - 1).coerceAtLeast(0)
+        if (users > 0) return
+        future?.let { MediaController.releaseFuture(it) }
+        future = null
+        controller = null
+        _track.value = null
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = publish()
     }
 
     private fun publish() {
         val c = controller
-        val m = c?.metadata
-        val s = c?.playbackState
-        val active = s?.state == PlaybackState.STATE_PLAYING ||
-            s?.state == PlaybackState.STATE_PAUSED || s?.state == PlaybackState.STATE_BUFFERING
-        if (c == null || m == null || !active) {
+        if (c == null || !c.isConnected || c.currentMediaItem == null ||
+            c.playbackState == Player.STATE_IDLE || c.playbackState == Player.STATE_ENDED
+        ) {
             _track.value = null
             return
         }
-        val title = m.getString(MediaMetadata.METADATA_KEY_TITLE)
-            ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE) ?: ""
-        val artist = m.getString(MediaMetadata.METADATA_KEY_ARTIST)
-            ?: m.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-            ?: m.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE) ?: ""
-        val art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-            ?: m.getBitmap(MediaMetadata.METADATA_KEY_ART)
-            ?: m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+        val m = c.mediaMetadata
+        loadArt(m.artworkUri, m.artworkData)
         _track.value = Track(
-            title = title,
-            artist = artist,
+            title = (m.title ?: m.displayTitle ?: "").toString(),
+            artist = (m.artist ?: m.albumArtist ?: "").toString(),
             art = art,
-            durationMs = m.getLong(MediaMetadata.METADATA_KEY_DURATION),
-            positionMs = s!!.position,
-            updatedAt = s.lastPositionUpdateTime.takeIf { it > 0 } ?: SystemClock.elapsedRealtime(),
-            speed = if (s.state == PlaybackState.STATE_PLAYING) s.playbackSpeed.takeIf { it != 0f } ?: 1f else 0f,
-            playing = s.state == PlaybackState.STATE_PLAYING || s.state == PlaybackState.STATE_BUFFERING,
-            packageName = c.packageName,
+            durationMs = c.duration.takeIf { it != C.TIME_UNSET } ?: 0L,
+            positionMs = c.currentPosition,
+            updatedAt = SystemClock.elapsedRealtime(),
+            speed = if (c.isPlaying) c.playbackParameters.speed else 0f,
+            playing = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING),
+            packageName = PLAYER_PACKAGE,
             sessionActivity = c.sessionActivity,
         )
     }
 
+    /** Album covers come as MediaStore URIs; reading them needs the "Music and audio" permission. */
+    private fun loadArt(uri: Uri?, data: ByteArray?) {
+        val key = uri ?: data?.let { Uri.parse("data:${it.contentHashCode()}") }
+        if (key == artUri) return
+        artUri = key
+        art = null
+        artJob?.cancel()
+        val ctx = appContext ?: return
+        if (key == null) return
+        artJob = scope.launch {
+            val bmp = withContext(Dispatchers.IO) {
+                runCatching {
+                    when {
+                        data != null -> BitmapFactory.decodeByteArray(data, 0, data.size)
+                        Build.VERSION.SDK_INT >= 29 && uri!!.scheme == "content" ->
+                            ctx.contentResolver.loadThumbnail(uri, Size(300, 300), null)
+                        else -> ctx.contentResolver.openInputStream(uri!!).use { BitmapFactory.decodeStream(it) }
+                    }
+                }.getOrNull()
+            }
+            if (artUri == key) {
+                art = bmp
+                _track.value = _track.value?.copy(art = bmp)
+            }
+        }
+    }
+
     fun playPause() {
-        val t = controller?.transportControls ?: return
-        if (_track.value?.playing == true) t.pause() else t.play()
-    }
-
-    fun next() { controller?.transportControls?.skipToNext() }
-
-    /** Like iOS: restart the song if past 3 s, otherwise go to the previous one. */
-    fun previous() {
         val c = controller ?: return
-        if ((_track.value?.positionNow() ?: 0) > 3000) c.transportControls.seekTo(0)
-        else c.transportControls.skipToPrevious()
+        if (c.isPlaying) c.pause() else c.play()
     }
 
-    fun seekTo(ms: Long) { controller?.transportControls?.seekTo(ms) }
+    fun next() { controller?.seekToNext() }
+
+    /** Restarts the song if past 3 s, otherwise goes to the previous one (like iOS). */
+    fun previous() { controller?.seekToPrevious() }
+
+    fun seekTo(ms: Long) { controller?.seekTo(ms) }
 }
