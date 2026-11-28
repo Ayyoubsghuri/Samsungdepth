@@ -84,8 +84,12 @@ class ClockPainter(private val density: Float) {
      * Lays [text] out to be [height] px tall and at most [maxWidth] px wide, centred on [centerX],
      * with its top at [top]. Cached, so it's cheap to call every frame.
      */
-    fun layout(text: String, typeface: Typeface, centerX: Float, top: Float, maxWidth: Float, height: Float, rounding: Float = 0f) {
-        val k = listOf(text, typeface, centerX, top, maxWidth, height, rounding)
+    fun layout(
+        text: String, typeface: Typeface, centerX: Float, top: Float, maxWidth: Float, height: Float,
+        rounding: Float = 0f, roundDots: Boolean = true,
+    ) {
+        val k = listOf(text, typeface, centerX, top, maxWidth, height, rounding, roundDots)
+        this.roundDots = roundDots
         if (k == key) return
         key = k
         textPaint.typeface = typeface
@@ -134,11 +138,13 @@ class ClockPainter(private val density: Float) {
     private var dotR = 0f
     private var hasDots = false
 
+    private var roundDots = true
+
     private fun buildPath(text: String, out: Path) {
         out.reset()
         hasDots = false
         val i = text.indexOf(':')
-        if (i < 0) {
+        if (i < 0 || !roundDots) {
             textPaint.getTextPath(text, 0, text.length, 0f, 0f, out)
             return
         }
@@ -190,7 +196,7 @@ class ClockPainter(private val density: Float) {
                 color == Color.WHITE -> if (light) 0.85f else 0.06f
                 else -> 0.35f * opacity
             }
-            val tint = if (color == Color.WHITE && light) Color.rgb(12, 12, 16) else color
+            val tint = if (color == Color.WHITE && light) Color.rgb(38, 38, 41) else color
             lg.draw(canvas, path, photo, photoRect, backdrop, backdropDst, tint, tintAmount, light)
             return
         }
@@ -257,9 +263,11 @@ class ClockPainter(private val density: Float) {
         canvas.restore()
 
         // 4. A faint outer edge so light numerals still read on light skies.
-        hairline.strokeWidth = 0.8f * d
-        hairline.color = Color.argb(70, 255, 255, 255)
-        canvas.drawPath(path, hairline)
+        if (!light) {
+            hairline.strokeWidth = 0.8f * d
+            hairline.color = Color.argb(70, 255, 255, 255)
+            canvas.drawPath(path, hairline)
+        }
     }
 
     /** Lightens (amount > 0) or darkens a colour. */

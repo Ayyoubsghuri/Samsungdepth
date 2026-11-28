@@ -7,7 +7,7 @@ A lock screen for Samsung (One UI) phones in the style of the iOS lock screen. T
 ## Features
 - **Depth effect.** Pick any photo. ML Kit Subject Segmentation (on-device, through Google Play services) cuts out the subject, and the clock is drawn between the photo and the subject.
 - **Liquid Glass clock (Android 13+).** Each numeral is drawn by a GPU shader as a thick, clear glass slab. A distance field of the numerals tells every pixel how far it is from the edge, so the photo bends near the rims, the colours split slightly, the lit edges catch specular highlights and the far edges darken for thickness. White glass becomes glossy black glass on light photos. Older phones fall back to frosted glass.
-- **iOS glass clock.** The tall condensed numerals have round colon dots. They are frosted glass: a blurred, brightened copy of the wallpaper with beveled light rims and a soft shadow. There are three styles (**Glass**, **Tinted** and **Solid**), five fonts (including **Rounded**, an iOS-like rounded condensed face), and eight colours, including **Auto**, which picks a colour from the wallpaper. You can set the size, the position and the opacity.
+- **iOS glass clock.** The tall condensed numerals have round colon dots. They are frosted glass: a blurred, brightened copy of the wallpaper with beveled light rims and a soft shadow. There are three styles (**Glass**, **Tinted** and **Solid**), five fonts (**Light**, **Regular** and **Bold** are Google Sans Flex at its narrowest, fully rounded setting, close to the iOS clock), and eight colours, including **Auto**, which picks a colour from the wallpaper. You can set the size, the position and the opacity.
 - **Now Playing on the lock screen.** It works with the **Aurora** music player (the MusicPlayer repo). It shows the artwork, title and artist, a progress bar you can drag to seek, elapsed and remaining time, and previous, play/pause and next buttons. Tap the artwork or the title to unlock and open the player.
 - **Photo placement like iOS.** The whole photo is kept. A new photo is automatically zoomed out so the subject starts about a quarter of the way down, leaving room for the clock, and the photo's edge colours fill the space above it. In Customize you can pinch and drag the photo, or tap **Fit subject** or **Fill screen**.
 - **Readable on light photos.** On a light background the glass turns smoky and the date turns dark.
@@ -15,7 +15,7 @@ A lock screen for Samsung (One UI) phones in the style of the iOS lock screen. T
 - **Security is unchanged.** The screen is shown *over* Samsung's keyguard, so swiping up opens Samsung's own PIN, pattern or fingerprint unlock.
 
 ## Install and set up
-1. Install `release/DepthClock-1.6.apk`.
+1. Install `release/DepthClock-1.7.apk`.
 2. Open **Depth Clock** and tap **Choose photo**. A photo with a clear subject and open sky behind the clock area works best.
 3. Under **Permissions**, allow:
    - **Display over other apps**: required to show the lock screen.
@@ -34,4 +34,4 @@ Tap the preview or **Customize** to edit the clock live: style, font, colour, si
 ## Build
 `./gradlew assembleRelease` builds the APK. `./gradlew testDebugUnitTest` renders the lock screen screenshots in `app/build/screens/` (Robolectric).
 
-The fonts are Antonio, Oswald and Inter, all under the SIL OFL (see `licenses/`).
+The fonts are Google Sans Flex, Antonio, Oswald and Inter, all under the SIL OFL (see `licenses/`).

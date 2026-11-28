@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class ClockStyle(val label: String) { Liquid("Liquid"), Glass("Frosted"), Tinted("Tinted"), Solid("Solid") }
 
 /** Clock typefaces, all tall and condensed like the iOS lock screen clock. */
-enum class ClockFont(val label: String) { Rounded("Rounded"), RoundedBold("Rounded Bold"), Thin("Thin"), Regular("Regular"), Bold("Bold"), Classic("Classic") }
+enum class ClockFont(val label: String) { Light("Light"), Regular("Regular"), Bold("Bold"), Condensed("Condensed"), Classic("Classic") }
 
 /** Clock colours. [Auto] takes a colour from the wallpaper. */
 enum class ClockColor(val argb: Long) {
@@ -20,12 +20,12 @@ enum class ClockColor(val argb: Long) {
 
 data class ClockConfig(
     val style: ClockStyle = ClockStyle.Liquid,
-    val font: ClockFont = ClockFont.Rounded,
+    val font: ClockFont = ClockFont.Light,
     val color: ClockColor = ClockColor.White,
     /** Top of the clock, as a fraction of the screen height. */
-    val top: Float = 0.085f,
+    val top: Float = 0.075f,
     /** Height of the numerals, as a fraction of the screen height. */
-    val height: Float = 0.42f,
+    val height: Float = 0.46f,
     /** Draw the photo's subject in front of the clock. */
     val depth: Boolean = true,
     /** Opacity of the clock fill (Solid and Tinted). */
@@ -56,6 +56,12 @@ object Prefs {
         if (::sp.isInitialized) return
         sp = context.getSharedPreferences("depth", Context.MODE_PRIVATE)
         val d = ClockConfig()
+        // Version 1.7 replaced the clock fonts and made Liquid the default look: move old saves over once.
+        if (sp.getInt("layoutVersion", 0) < 3) {
+            sp.edit().putString("style", ClockStyle.Liquid.name).putString("font", ClockFont.Light.name)
+                .putFloat("top", d.top).putFloat("height", d.height)
+                .putInt("layoutVersion", 3).apply()
+        }
         _clock.value = ClockConfig(
             style = enumOr(sp.getString("style", null), d.style),
             font = enumOr(sp.getString("font", null), d.font),

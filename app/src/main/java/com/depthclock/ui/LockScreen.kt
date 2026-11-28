@@ -205,13 +205,10 @@ fun LockScreen(
                     painter.layout(
                         timeText, typeface,
                         centerX = size.width / 2, top = clockTop,
-                        maxWidth = size.width - 48.dp.toPx(), height = clock.height * size.height,
+                        maxWidth = size.width - 32.dp.toPx(), height = clock.height * size.height,
                         // Rounded: inflate a hairline font with round joins for even strokes and soft ends.
-                        rounding = when (clock.font) {
-                            com.depthclock.ClockFont.Rounded -> 0.012f
-                            com.depthclock.ClockFont.RoundedBold -> 0.034f
-                            else -> 0f
-                        } * clock.height * size.height,
+                        // The iOS-like fonts already have round dots; the older square-dotted ones get round ones drawn in.
+                        roundDots = clock.font == com.depthclock.ClockFont.Condensed || clock.font == com.depthclock.ClockFont.Classic,
                     )
                     drawIntoCanvas { c ->
                         painter.draw(

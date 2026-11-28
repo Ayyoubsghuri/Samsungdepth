@@ -215,15 +215,17 @@ half4 main(float2 p) {
     col = mix(col * 0.94 + 0.05, col, half(lightBg));
 
     // Thickness: edges darken a little (more on light photos so the numerals stay readable).
-    float shade = pow(edge, 1.6) * mix(0.22, 0.45, lightBg);
+    float shade = pow(edge, 1.6) * mix(0.22, 0.18, lightBg);
     col *= half(1.0 - shade);
 
     // Specular highlights: a strong one on edges facing the light (top-left) and a softer
     // bounce on the opposite rim, plus a thin bright line right at the edge.
     float2 L = normalize(float2(-0.55, -0.85));
-    float spec = pow(max(dot(n, L), 0.0), 2.0) * pow(edge, 5.0) * 1.1;
-    float bounce = pow(max(dot(n, -L), 0.0), 2.0) * pow(edge, 7.0) * 0.45;
-    float rimLine = smoothstep(2.5, 0.0, sd) * 0.35;
+    // On light photos the glass is charcoal and the highlights are quieter, like the iOS clock.
+    float k = mix(1.0, 0.4, lightBg);
+    float spec = pow(max(dot(n, L), 0.0), 2.0) * pow(edge, 5.0) * 1.1 * k;
+    float bounce = pow(max(dot(n, -L), 0.0), 2.0) * pow(edge, 7.0) * 0.45 * k;
+    float rimLine = smoothstep(2.5, 0.0, sd) * 0.35 * k;
     col += half(spec + bounce + rimLine);
 
     return half4(clamp(col, 0.0, 1.0), 1.0);

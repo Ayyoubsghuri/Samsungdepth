@@ -120,7 +120,7 @@ class LockScreenshotTest {
     @Test fun glassBoldMusic() = shot("glass_bold_music", ClockConfig(font = ClockFont.Bold), track.copy(shuffle = true))
     @Test fun solidBlack() = shot("solid_black", ClockConfig(style = ClockStyle.Solid, color = ClockColor.Black, font = ClockFont.Regular))
     @Test fun tintedAuto() = shot("tinted_auto", ClockConfig(style = ClockStyle.Tinted, color = ClockColor.Auto))
-    @Test fun studioFill() = shot("studio_fill", ClockConfig(font = ClockFont.Thin), track, wp = studio())
+    @Test fun studioFill() = shot("studio_fill", ClockConfig(font = ClockFont.Light), track, wp = studio())
     @Test fun studioAutoFit() {
         val wp = studio()
         val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, w.toFloat(), h.toFloat())
@@ -132,11 +132,11 @@ class LockScreenshotTest {
         shot("studio_solid", ClockConfig(style = ClockStyle.Solid, color = ClockColor.Black, photoScale = s), track, wp = wp)
     }
     @Test fun liquid() = shot("liquid", ClockConfig(), track)
-    @Test fun liquidBold() = shot("liquid_bold", ClockConfig(font = ClockFont.RoundedBold))
+    @Test fun liquidBold() = shot("liquid_bold", ClockConfig(font = ClockFont.Bold))
     @Test fun liquidStudio() {
         val wp = studio()
         val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, w.toFloat(), h.toFloat())
-        shot("liquid_studio", ClockConfig(photoScale = s, font = ClockFont.RoundedBold), track, wp = wp)
+        shot("liquid_studio", ClockConfig(photoScale = s, font = ClockFont.Bold), track, wp = wp)
     }
     @Test fun editor() = shot("editor", ClockConfig(), editing = true)
 }
