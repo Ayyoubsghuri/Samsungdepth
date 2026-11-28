@@ -59,9 +59,9 @@ class ClockPainter(private val density: Float) {
     private val smoke = ColorMatrixColorFilter(ColorMatrix().apply {
         setSaturation(0.8f)
         postConcat(ColorMatrix(floatArrayOf(
-            0.62f, 0f, 0f, 0f, 0f,
-            0f, 0.62f, 0f, 0f, 0f,
-            0f, 0f, 0.62f, 0f, 0f,
+            0.30f, 0f, 0f, 0f, 0f,
+            0f, 0.30f, 0f, 0f, 0f,
+            0f, 0f, 0.30f, 0f, 0f,
             0f, 0f, 0f, 1f, 0f,
         )))
     })
@@ -80,8 +80,8 @@ class ClockPainter(private val density: Float) {
      * Lays [text] out to be [height] px tall and at most [maxWidth] px wide, centred on [centerX],
      * with its top at [top]. Cached, so it's cheap to call every frame.
      */
-    fun layout(text: String, typeface: Typeface, centerX: Float, top: Float, maxWidth: Float, height: Float) {
-        val k = listOf(text, typeface, centerX, top, maxWidth, height)
+    fun layout(text: String, typeface: Typeface, centerX: Float, top: Float, maxWidth: Float, height: Float, rounding: Float = 0f) {
+        val k = listOf(text, typeface, centerX, top, maxWidth, height, rounding)
         if (k == key) return
         key = k
         textPaint.typeface = typeface
@@ -101,9 +101,21 @@ class ClockPainter(private val density: Float) {
         matrix.postScale(sx, sy)
         matrix.postTranslate(centerX, top)
         path.transform(matrix)
+        if (rounding > 0f) {
+            // Grow the strokes evenly (after stretching, so they stay round), then keep the result.
+            val grow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = rounding
+                strokeJoin = Paint.Join.ROUND
+                strokeCap = Paint.Cap.ROUND
+            }
+            val outline = Path()
+            @Suppress("DEPRECATION") grow.getFillPath(path, outline)
+            path.op(outline, Path.Op.UNION)
+        }
         if (hasDots) {
             matrix.mapPoints(dots)
-            val r = dotR * sx * 1.15f
+            val r = dotR * sx * 1.15f + rounding / 2
             path.addCircle(dots[0], dots[1], r, Path.Direction.CW)
             path.addCircle(dots[2], dots[3], r, Path.Direction.CW)
         }
@@ -156,17 +168,31 @@ class ClockPainter(private val density: Float) {
         val strokeScale = (bounds.height() / (180f * d)).coerceIn(0.6f, 1.8f)
 
         // Soft shadow so the glass lifts off the photo.
-        shadow.color = Color.argb(if (style == ClockStyle.Solid) 40 else 55, 0, 0, 0)
-        shadow.maskFilter = BlurMaskFilter(16f * d * strokeScale, BlurMaskFilter.Blur.NORMAL)
+        // Tight, soft shadow; on light photos a big glow looks like a smudge, so keep it small.
+        shadow.color = Color.argb(if (light) 30 else if (style == ClockStyle.Solid) 40 else 55, 0, 0, 0)
+        shadow.maskFilter = BlurMaskFilter((if (light) 6f else 14f) * d * strokeScale, BlurMaskFilter.Blur.NORMAL)
         canvas.save()
-        canvas.translate(0f, 4f * d)
+        canvas.translate(0f, (if (light) 2f else 4f) * d)
         canvas.drawPath(path, shadow)
         canvas.restore()
 
         if (style == ClockStyle.Solid) {
-            fill.shader = null
-            fill.color = withAlpha(color, opacity)
+            // Not flat: a gentle top-to-bottom gradient plus a faint bevel catches the light.
+            fill.shader = LinearGradient(
+                0f, bounds.top, 0f, bounds.bottom,
+                withAlpha(shade(color, 0.10f), opacity), withAlpha(shade(color, -0.04f), opacity), Shader.TileMode.CLAMP,
+            )
             canvas.drawPath(path, fill)
+            canvas.save()
+            canvas.clipPath(path)
+            rim.strokeWidth = 2.4f * d * strokeScale
+            rim.shader = LinearGradient(
+                bounds.left, bounds.top, bounds.right, bounds.bottom,
+                intArrayOf(0x47FFFFFF, 0x0AFFFFFF, 0x00FFFFFF, 0x1FFFFFFF),
+                floatArrayOf(0f, 0.4f, 0.65f, 1f), Shader.TileMode.CLAMP,
+            )
+            canvas.drawPath(path, rim)
+            canvas.restore()
             return
         }
 
@@ -179,11 +205,14 @@ class ClockPainter(private val density: Float) {
         canvas.restoreToCount(layer)
 
         // 2. Tint, a little lighter at the top like light coming through glass.
-        val tintTop = if (style == ClockStyle.Tinted) 0.62f * opacity else if (light) 0.10f else 0.22f
-        val tintBottom = if (style == ClockStyle.Tinted) 0.42f * opacity else if (light) 0.04f else 0.06f
+        val ink = light && style == ClockStyle.Glass
+        val tintTop = if (style == ClockStyle.Tinted) 0.62f * opacity else if (ink) 0.40f else 0.22f
+        val tintBottom = if (style == ClockStyle.Tinted) 0.42f * opacity else if (ink) 0.62f else 0.06f
+        // On light photos the glass is dark "ink" glass: deep and glossy instead of a dim grey.
+        val tint = if (ink) Color.rgb(16, 16, 20) else color
         fill.shader = LinearGradient(
             0f, bounds.top, 0f, bounds.bottom,
-            withAlpha(color, tintTop), withAlpha(color, tintBottom), Shader.TileMode.CLAMP,
+            withAlpha(tint, tintTop), withAlpha(tint, tintBottom), Shader.TileMode.CLAMP,
         )
         canvas.drawPath(path, fill)
 
@@ -212,6 +241,12 @@ class ClockPainter(private val density: Float) {
         hairline.strokeWidth = 0.8f * d
         hairline.color = Color.argb(70, 255, 255, 255)
         canvas.drawPath(path, hairline)
+    }
+
+    /** Lightens (amount > 0) or darkens a colour. */
+    private fun shade(color: Int, amount: Float): Int {
+        fun ch(v: Int) = if (amount >= 0) (v + (255 - v) * amount).toInt() else (v * (1 + amount)).toInt()
+        return Color.rgb(ch(Color.red(color)), ch(Color.green(color)), ch(Color.blue(color)))
     }
 
     private fun withAlpha(color: Int, a: Float): Int =

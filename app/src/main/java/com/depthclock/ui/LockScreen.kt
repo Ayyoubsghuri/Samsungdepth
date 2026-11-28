@@ -206,6 +206,8 @@ fun LockScreen(
                         timeText, typeface,
                         centerX = size.width / 2, top = clockTop,
                         maxWidth = size.width - 48.dp.toPx(), height = clock.height * size.height,
+                        // Rounded: inflate a hairline font with round joins for even strokes and soft ends.
+                        rounding = if (clock.font == com.depthclock.ClockFont.Rounded) 0.012f * clock.height * size.height else 0f,
                     )
                     drawIntoCanvas { c ->
                         painter.draw(

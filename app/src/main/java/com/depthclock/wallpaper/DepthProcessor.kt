@@ -101,13 +101,25 @@ object DepthProcessor {
             val mask = result.foregroundConfidenceMask ?: return null
 
             val mw = small.width; val mh = small.height
-            val alpha = IntArray(mw * mh)
+            val conf = FloatArray(mw * mh)
             mask.rewind()
+            for (i in conf.indices) conf[i] = mask.get()
+            // Shrink the cut-out by one pixel so edge pixels that still contain the photo's
+            // background (a light fringe around hair and arms) don't show against the clock.
+            val eroded = FloatArray(conf.size)
+            for (y in 0 until mh) for (x in 0 until mw) {
+                var m = conf[y * mw + x]
+                if (x > 0) m = minOf(m, conf[y * mw + x - 1])
+                if (x < mw - 1) m = minOf(m, conf[y * mw + x + 1])
+                if (y > 0) m = minOf(m, conf[(y - 1) * mw + x])
+                if (y < mh - 1) m = minOf(m, conf[(y + 1) * mw + x])
+                eroded[y * mw + x] = m
+            }
+            val alpha = IntArray(mw * mh)
             var covered = 0
             for (i in alpha.indices) {
-                val c = mask.get()
-                // Slightly harden the edge so the clock doesn't show through the subject as a halo.
-                val a = ((c - 0.25f) / 0.5f).coerceIn(0f, 1f)
+                // Firm edge with a short soft ramp.
+                val a = ((eroded[i] - 0.4f) / 0.35f).coerceIn(0f, 1f)
                 if (a > 0.5f) covered++
                 alpha[i] = (a * 255).toInt() shl 24
             }

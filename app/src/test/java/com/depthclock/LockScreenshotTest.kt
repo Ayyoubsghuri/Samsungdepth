@@ -116,12 +116,12 @@ class LockScreenshotTest {
     @Test fun studioAutoFit() {
         val wp = studio()
         val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, w.toFloat(), h.toFloat())
-        shot("studio_autofit", ClockConfig(font = ClockFont.Thin, photoScale = s), track, wp = wp)
+        shot("studio_autofit", ClockConfig( photoScale = s), track, wp = wp)
     }
     @Test fun studioSolid() {
         val wp = studio()
         val s = com.depthclock.wallpaper.PhotoLayout.autoScale(wp, w.toFloat(), h.toFloat())
-        shot("studio_solid", ClockConfig(style = ClockStyle.Solid, color = ClockColor.Black, font = ClockFont.Thin, photoScale = s), track, wp = wp)
+        shot("studio_solid", ClockConfig(style = ClockStyle.Solid, color = ClockColor.Black, photoScale = s), track, wp = wp)
     }
     @Test fun editor() = shot("editor", ClockConfig(), editing = true)
 }
