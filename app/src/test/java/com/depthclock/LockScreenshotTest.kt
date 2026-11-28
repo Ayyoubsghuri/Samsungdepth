@@ -100,8 +100,16 @@ class LockScreenshotTest {
         override fun openPlayer(track: Track) {}
     }
 
-    private val track = Track(
-        title = "Glass Harbour", artist = "The Quiet Fleet", art = null,
+    private val cover: Bitmap by lazy {
+        Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).also {
+            val c = Canvas(it)
+            c.drawPaint(Paint().apply { shader = LinearGradient(0f, 0f, 300f, 300f, Color.rgb(20, 60, 110), Color.rgb(8, 14, 30), Shader.TileMode.CLAMP) })
+            c.drawCircle(150f, 170f, 70f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(120, 170, 220) })
+        }
+    }
+
+    private val track get() = Track(
+        title = "Is There Someone Else?", artist = "The Weeknd", art = cover,
         durationMs = 202_000, positionMs = 52_000, updatedAt = SystemClock.elapsedRealtime(), speed = 0f,
         playing = true, packageName = "com.aurora.player", sessionActivity = null,
     )

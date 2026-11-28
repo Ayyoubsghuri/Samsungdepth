@@ -148,6 +148,9 @@ fun LockScreen(
             else -> clock.color.argb.toInt()
         }
         val screen = Rect(0f, 0f, w, h)
+        val dim by androidx.compose.animation.core.animateFloatAsState(
+            if (track != null && !editing) 1f else 0f, tween(450), label = "dim",
+        )
         val clockTop = clock.top * h
         val unlockDistance = h * 0.18f
 
@@ -202,6 +205,8 @@ fun LockScreen(
                         filterQuality = FilterQuality.Low,
                     )
                     drawIntoCanvas { c -> drawPhoto(c.nativeCanvas, wallpaper.background, photo, w, h) }
+                    // While music plays, dim the wallpaper (more toward the bottom) like iOS; the clock stays bright.
+                    if (dim > 0f) drawRect(dimBrush(size.height, dim))
                     painter.layout(
                         timeText, typeface,
                         centerX = size.width / 2, top = clockTop,
@@ -218,11 +223,15 @@ fun LockScreen(
                         )
                     }
                     if (clock.depth && foreground != null) {
+                        // The subject is part of the wallpaper, so it gets the same dimming (only where it's opaque).
+                        drawContext.canvas.saveLayer(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height), androidx.compose.ui.graphics.Paint())
                         drawImage(
                             foreground,
                             dstOffset = IntOffset(dst.left.toInt(), dst.top.toInt()),
                             dstSize = androidx.compose.ui.unit.IntSize(dst.width.toInt(), dst.height.toInt()),
                         )
+                        if (dim > 0f) drawRect(dimBrush(size.height, dim), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+                        drawContext.canvas.restore()
                     }
                 }
 
@@ -300,7 +309,7 @@ private fun RoundButton(icon: ImageVector, active: Boolean, onClick: () -> Unit)
             .size(60.dp)
             .then(
                 if (active) Modifier.clip(CircleShape).background(Color.White)
-                else Modifier.glass(CircleShape, Color(0x40000000))
+                else Modifier.glass(CircleShape, Color(0x1F000000), milk = 0.16f, glossyEdge = true)
             )
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -351,3 +360,11 @@ private fun drawPhoto(canvas: android.graphics.Canvas, bmp: android.graphics.Bit
     }
     canvas.restoreToCount(layer)
 }
+
+/** iOS-style media dimming: a light veil over the whole wallpaper that deepens toward the bottom. */
+private fun dimBrush(h: Float, amount: Float) = androidx.compose.ui.graphics.Brush.verticalGradient(
+    0f to Color.Black.copy(alpha = 0.10f * amount),
+    0.45f to Color.Black.copy(alpha = 0.16f * amount),
+    1f to Color.Black.copy(alpha = 0.50f * amount),
+    startY = 0f, endY = h,
+)

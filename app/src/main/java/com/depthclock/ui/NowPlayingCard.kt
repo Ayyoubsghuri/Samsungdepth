@@ -66,8 +66,8 @@ fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Mod
     Column(
         modifier
             .fillMaxWidth()
-            .glass(shape, Color(0x47000000))
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
+            .glass(shape, Color(0x14000000), milk = 0.24f, glossyEdge = true)
+            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -77,24 +77,24 @@ fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Mod
                 onClick = onOpenApp,
             ),
         ) {
-            val artShape = RoundedCornerShape(10.dp)
+            val artShape = RoundedCornerShape(9.dp)
             Box(
-                Modifier.size(54.dp).clip(artShape).background(Color(0x33FFFFFF)),
+                Modifier.size(58.dp).clip(artShape).background(Color(0x33FFFFFF)),
                 contentAlignment = Alignment.Center,
             ) {
                 val art = remember(track.art) { track.art?.asImageBitmap() }
-                if (art != null) Image(art, null, Modifier.size(54.dp), contentScale = ContentScale.Crop)
+                if (art != null) Image(art, null, Modifier.size(58.dp), contentScale = ContentScale.Crop)
                 else Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(0.7f), modifier = Modifier.size(26.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    track.title, color = Color.White, fontFamily = Inter, fontWeight = FontWeight.SemiBold,
-                    fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    track.title, color = Color.White, fontFamily = Inter, fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    track.artist, color = Color.White.copy(alpha = 0.6f), fontFamily = Inter,
-                    fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    track.artist, color = Color.White.copy(alpha = 0.62f), fontFamily = Inter,
+                    fontWeight = FontWeight.Medium, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
@@ -104,7 +104,7 @@ fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Mod
             )
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(14.dp))
         Progress(track)
 
         Row(
@@ -113,9 +113,9 @@ fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Mod
             verticalAlignment = Alignment.CenterVertically,
         ) {
             SmallToggle(Icons.Rounded.Shuffle, track.shuffle) { NowPlaying.toggleShuffle() }
-            ControlButton(Icons.Rounded.FastRewind, 36) { NowPlaying.previous() }
-            ControlButton(if (track.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 46) { NowPlaying.playPause() }
-            ControlButton(Icons.Rounded.FastForward, 36) { NowPlaying.next() }
+            ControlButton(Icons.Rounded.FastRewind, 40) { NowPlaying.previous() }
+            ControlButton(if (track.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 52) { NowPlaying.playPause() }
+            ControlButton(Icons.Rounded.FastForward, 40) { NowPlaying.next() }
             SmallToggle(
                 if (track.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
                 track.repeat != Player.REPEAT_MODE_OFF,
@@ -130,7 +130,7 @@ private fun SmallToggle(icon: ImageVector, active: Boolean, onClick: () -> Unit)
         Modifier.size(44.dp).clip(RoundedCornerShape(50)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, null, tint = Color.White.copy(alpha = if (active) 1f else 0.45f), modifier = Modifier.size(22.dp))
+        Icon(icon, null, tint = Color.White.copy(alpha = if (active) 0.95f else 0.5f), modifier = Modifier.size(24.dp))
     }
 }
 
@@ -164,7 +164,7 @@ private fun Progress(track: Track) {
 
     val timeStyle = Modifier.width(44.dp)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(time(shown), color = Color.White.copy(0.55f), fontFamily = Inter, fontSize = 12.sp, modifier = timeStyle)
+        Text(time(shown), color = Color.White.copy(0.6f), fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = timeStyle)
         Canvas(
             Modifier
                 .weight(1f)
@@ -188,15 +188,15 @@ private fun Progress(track: Track) {
                     }
                 },
         ) {
-            val h = if (dragging) 10.dp.toPx() else 6.dp.toPx()
+            val h = if (dragging) 11.dp.toPx() else 7.dp.toPx()
             val y = (size.height - h) / 2
             val r = CornerRadius(h / 2)
-            drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(0f, y), Size(size.width, h), r)
-            drawRoundRect(Color.White.copy(alpha = 0.8f), Offset(0f, y), Size(size.width * fraction, h), r)
+            drawRoundRect(Color.White.copy(alpha = 0.28f), Offset(0f, y), Size(size.width, h), r)
+            drawRoundRect(Color.White.copy(alpha = 0.92f), Offset(0f, y), Size(size.width * fraction, h), r)
         }
         Text(
             if (track.durationMs > 0) "−" + time(track.durationMs - shown) else "",
-            color = Color.White.copy(0.55f), fontFamily = Inter, fontSize = 12.sp,
+            color = Color.White.copy(0.6f), fontFamily = Inter, fontWeight = FontWeight.SemiBold, fontSize = 12.sp,
             textAlign = TextAlign.End, modifier = timeStyle,
         )
     }

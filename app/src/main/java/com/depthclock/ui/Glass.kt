@@ -31,7 +31,7 @@ val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
  * Frosted glass for cards and buttons: samples the blurred wallpaper exactly behind the element,
  * then darkens/lightens it with [tint] and adds a fine light edge.
  */
-fun Modifier.glass(shape: Shape, tint: Color = Color(0x33000000)): Modifier = composed {
+fun Modifier.glass(shape: Shape, tint: Color = Color(0x33000000), milk: Float = 0.10f, glossyEdge: Boolean = false): Modifier = composed {
     val backdrop = LocalBackdrop.current
     var offset by remember { mutableStateOf(Offset.Zero) }
     this
@@ -52,7 +52,25 @@ fun Modifier.glass(shape: Shape, tint: Color = Color(0x33000000)): Modifier = co
                 )
             }
             drawRect(tint)
-            drawRect(Color.White.copy(alpha = 0.10f))
+            drawRect(Color.White.copy(alpha = milk))
+            if (glossyEdge) {
+                // A soft sheen across the top, like light on a glass sheet.
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.10f), 0.35f to Color.Transparent,
+                    )
+                )
+            }
         }
-        .border(0.8.dp, Color.White.copy(alpha = 0.22f), shape)
+        .then(
+            if (glossyEdge) Modifier.border(
+                1.dp,
+                androidx.compose.ui.graphics.Brush.linearGradient(
+                    0f to Color.White.copy(alpha = 0.55f),
+                    0.45f to Color.White.copy(alpha = 0.12f),
+                    1f to Color.White.copy(alpha = 0.35f),
+                ),
+                shape,
+            ) else Modifier.border(0.8.dp, Color.White.copy(alpha = 0.22f), shape)
+        )
 }
