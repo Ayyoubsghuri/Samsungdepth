@@ -17,6 +17,26 @@ object Blur {
         return small
     }
 
+    /** Very soft, slightly desaturated copy at 1/24 size for the glass cards and buttons. */
+    fun frosted(src: Bitmap): Bitmap {
+        val w = (src.width / 24).coerceAtLeast(8)
+        val h = (src.height / 24).coerceAtLeast(8)
+        val small = src.scale(w, h, filter = true).copy(Bitmap.Config.ARGB_8888, true)
+        val px = IntArray(w * h)
+        small.getPixels(px, 0, w, 0, 0, w, h)
+        repeat(4) { boxBlur(px, w, h, 3) }
+        for (i in px.indices) {
+            val c = px[i]
+            val r = (c shr 16) and 0xFF; val g = (c shr 8) and 0xFF; val b = c and 0xFF
+            val l = (r * 299 + g * 587 + b * 114) / 1000
+            // Pull colours 35% toward grey: iOS frosted glass is calm, not muddy.
+            fun mix(v: Int) = (v * 65 + l * 35) / 100
+            px[i] = (0xFF shl 24) or (mix(r) shl 16) or (mix(g) shl 8) or mix(b)
+        }
+        small.setPixels(px, 0, w, 0, 0, w, h)
+        return small
+    }
+
     /** A light, slightly saturated colour from the top half of the picture, where the clock sits. */
     fun accent(blurred: Bitmap): Int {
         var r = 0L; var g = 0L; var b = 0L; var n = 0

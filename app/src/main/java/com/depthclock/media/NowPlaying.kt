@@ -2,6 +2,9 @@ package com.depthclock.media
 
 import android.app.PendingIntent
 import android.content.ComponentName
+import android.content.ContentUris
+import android.media.MediaMetadataRetriever
+import android.provider.MediaStore
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -110,7 +113,7 @@ object NowPlaying {
             return
         }
         val m = c.mediaMetadata
-        loadArt(m.artworkUri, m.artworkData)
+        loadArt(m.artworkUri, m.artworkData, c.currentMediaItem?.mediaId)
         _track.value = Track(
             title = (m.title ?: m.displayTitle ?: "").toString(),
             artist = (m.artist ?: m.albumArtist ?: "").toString(),
@@ -126,8 +129,9 @@ object NowPlaying {
     }
 
     /** Album covers come as MediaStore URIs; reading them needs the "Music and audio" permission. */
-    private fun loadArt(uri: Uri?, data: ByteArray?) {
+    private fun loadArt(uri: Uri?, data: ByteArray?, mediaId: String?) {
         val key = uri ?: data?.let { Uri.parse("data:${it.contentHashCode()}") }
+            ?: mediaId?.toLongOrNull()?.let { ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, it) }
         if (key == artUri) return
         artUri = key
         art = null
@@ -135,21 +139,35 @@ object NowPlaying {
         val ctx = appContext ?: return
         if (key == null) return
         artJob = scope.launch {
-            val bmp = withContext(Dispatchers.IO) {
-                runCatching {
-                    when {
-                        data != null -> BitmapFactory.decodeByteArray(data, 0, data.size)
-                        Build.VERSION.SDK_INT >= 29 && uri!!.scheme == "content" ->
-                            ctx.contentResolver.loadThumbnail(uri, Size(300, 300), null)
-                        else -> ctx.contentResolver.openInputStream(uri!!).use { BitmapFactory.decodeStream(it) }
-                    }
-                }.getOrNull()
-            }
+            val bmp = withContext(Dispatchers.IO) { findArt(ctx, uri, data, mediaId) }
             if (artUri == key) {
                 art = bmp
                 _track.value = _track.value?.copy(art = bmp)
             }
         }
+    }
+
+    /** Tries every way to get a cover: embedded data, the album art URI, then the song file itself. */
+    private fun findArt(ctx: Context, uri: Uri?, data: ByteArray?, mediaId: String?): Bitmap? {
+        val cr = ctx.contentResolver
+        val song = mediaId?.toLongOrNull()?.let { ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, it) }
+        val attempts = listOf<() -> Bitmap?>(
+            { data?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } },
+            { if (uri != null && Build.VERSION.SDK_INT >= 29) cr.loadThumbnail(uri, Size(300, 300), null) else null },
+            { uri?.let { u -> cr.openInputStream(u)?.use { BitmapFactory.decodeStream(it) } } },
+            { if (song != null && Build.VERSION.SDK_INT >= 29) cr.loadThumbnail(song, Size(300, 300), null) else null },
+            {
+                song?.let { s ->
+                    val r = MediaMetadataRetriever()
+                    try {
+                        r.setDataSource(ctx, s)
+                        r.embeddedPicture?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    } finally { r.release() }
+                }
+            },
+        )
+        for (a in attempts) runCatching { a() }.getOrNull()?.let { return it }
+        return null
     }
 
     fun playPause() {

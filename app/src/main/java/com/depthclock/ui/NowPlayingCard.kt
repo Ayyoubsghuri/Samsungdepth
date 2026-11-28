@@ -61,7 +61,7 @@ fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Mod
     Column(
         modifier
             .fillMaxWidth()
-            .glass(shape, Color(0x40000000))
+            .glass(shape, Color(0x59000000))
             .padding(horizontal = 18.dp, vertical = 16.dp)
     ) {
         Row(

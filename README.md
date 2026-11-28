@@ -12,7 +12,7 @@ A lock screen for Samsung (One UI) phones in the style of the iOS lock screen. T
 - **Security is unchanged.** The screen is shown *over* Samsung's keyguard, so swiping up opens Samsung's own PIN, pattern or fingerprint unlock.
 
 ## Install and set up
-1. Install `release/DepthClock-1.1.apk`.
+1. Install `release/DepthClock-1.2.apk`.
 2. Open **Depth Clock** and tap **Choose photo**. A photo with a clear subject and open sky behind the clock area works best.
 3. Under **Permissions**, allow:
    - **Display over other apps**: required to show the lock screen.

@@ -28,7 +28,10 @@ class DepthWallpaper(
     val blurred: Bitmap,
     /** A light colour taken from the photo, used by [com.depthclock.ClockColor.Auto]. */
     val accent: Int,
-)
+) {
+    /** An even more blurred copy for the glass cards, so no shapes show through (like iOS). */
+    val frosted: Bitmap by lazy { Blur.frosted(background) }
+}
 
 object WallpaperStore {
     private lateinit var dir: File

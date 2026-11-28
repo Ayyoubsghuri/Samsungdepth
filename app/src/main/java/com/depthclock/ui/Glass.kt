@@ -52,7 +52,7 @@ fun Modifier.glass(shape: Shape, tint: Color = Color(0x33000000)): Modifier = co
                 )
             }
             drawRect(tint)
-            drawRect(Color.White.copy(alpha = 0.06f))
+            drawRect(Color.White.copy(alpha = 0.10f))
         }
         .border(0.8.dp, Color.White.copy(alpha = 0.22f), shape)
 }

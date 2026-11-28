@@ -115,7 +115,7 @@ fun LockScreen(
     val painter = remember { ClockPainter(density.density) }
     val background = remember(wallpaper) { wallpaper.background.asImageBitmap() }
     val foreground = remember(wallpaper) { wallpaper.foreground?.asImageBitmap() }
-    val blurred = remember(wallpaper) { wallpaper.blurred.asImageBitmap() }
+    val frosted = remember(wallpaper) { wallpaper.frosted.asImageBitmap() }
     val clockColor = when (clock.color) {
         ClockColor.Auto -> wallpaper.accent
         else -> clock.color.argb.toInt()
@@ -142,7 +142,7 @@ fun LockScreen(
         val clockTop = clock.top * h
         val unlockDistance = h * 0.18f
 
-        CompositionLocalProvider(LocalBackdrop provides Backdrop(blurred, dst) { rootCoords.value }) {
+        CompositionLocalProvider(LocalBackdrop provides Backdrop(frosted, dst) { rootCoords.value }) {
             Box(
                 Modifier
                     .fillMaxSize()

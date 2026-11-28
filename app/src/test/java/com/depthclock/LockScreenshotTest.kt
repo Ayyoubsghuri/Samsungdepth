@@ -47,6 +47,8 @@ class LockScreenshotTest {
         p.shader = RadialGradient(w * 0.7f, h * 0.18f, w * 0.5f, Color.argb(90, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
         c.drawRect(0f, 0f, w.toFloat(), h.toFloat(), p)
 
+        val stripe = Paint().apply { color = Color.argb(110, 10, 10, 14) }
+        for (i in 0 until 8) c.drawRect(i * 160f, h * 0.55f, i * 160f + 60f, h.toFloat(), stripe)
         val rock = Path().apply {
             moveTo(w * 0.22f, h * 0.80f)
             cubicTo(w * 0.15f, h * 0.55f, w * 0.30f, h * 0.30f, w * 0.48f, h * 0.27f)
