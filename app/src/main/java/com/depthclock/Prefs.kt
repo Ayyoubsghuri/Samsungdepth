@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /** How the clock numerals are painted. */
-enum class ClockStyle(val label: String) { Liquid("Liquid"), Glass("Frosted"), Tinted("Tinted"), Solid("Solid") }
+enum class ClockStyle(val label: String) { Auto("Auto"), Liquid("Liquid"), Glass("Frosted"), Tinted("Tinted"), Solid("Solid") }
 
 /** Clock typefaces, all tall and condensed like the iOS lock screen clock. */
 enum class ClockFont(val label: String) { Light("Light"), Regular("Regular"), Bold("Bold"), Condensed("Condensed"), Classic("Classic") }
@@ -19,7 +19,7 @@ enum class ClockColor(val argb: Long) {
 }
 
 data class ClockConfig(
-    val style: ClockStyle = ClockStyle.Liquid,
+    val style: ClockStyle = ClockStyle.Auto,
     val font: ClockFont = ClockFont.Light,
     val color: ClockColor = ClockColor.White,
     /** Top of the clock, as a fraction of the screen height. */
@@ -35,6 +35,8 @@ data class ClockConfig(
     /** Photo offset, as fractions of the screen size. */
     val photoX: Float = 0f,
     val photoY: Float = 0f,
+    /** How much the wallpaper is dimmed (0..1), like the iOS lock screen. Music dims it a little more. */
+    val dim: Float = 0.6f,
 )
 
 data class LockOptions(
@@ -57,10 +59,14 @@ object Prefs {
         sp = context.getSharedPreferences("depth", Context.MODE_PRIVATE)
         val d = ClockConfig()
         // Version 1.7 replaced the clock fonts and made Liquid the default look: move old saves over once.
+        if (sp.getInt("layoutVersion", 0) == 3) {
+            // 1.9: "Auto" (charcoal on light photos, liquid glass on dark ones) is the new default look.
+            sp.edit().putString("style", ClockStyle.Auto.name).putInt("layoutVersion", 4).apply()
+        }
         if (sp.getInt("layoutVersion", 0) < 3) {
-            sp.edit().putString("style", ClockStyle.Liquid.name).putString("font", ClockFont.Light.name)
+            sp.edit().putString("style", ClockStyle.Auto.name).putString("font", ClockFont.Light.name)
                 .putFloat("top", d.top).putFloat("height", d.height)
-                .putInt("layoutVersion", 3).apply()
+                .putInt("layoutVersion", 4).apply()
         }
         _clock.value = ClockConfig(
             style = enumOr(sp.getString("style", null), d.style),
@@ -74,6 +80,7 @@ object Prefs {
             photoScale = sp.getFloat("photoScale", d.photoScale),
             photoX = sp.getFloat("photoX", d.photoX),
             photoY = sp.getFloat("photoY", d.photoY),
+            dim = sp.getFloat("dim", d.dim),
         )
         val o = LockOptions()
         _options.value = LockOptions(
@@ -91,6 +98,7 @@ object Prefs {
             .putFloat("top", c.top).putFloat("height", c.height).putBoolean("depth", c.depth)
             .putFloat("opacity", c.opacity)
             .putFloat("photoScale", c.photoScale).putFloat("photoX", c.photoX).putFloat("photoY", c.photoY)
+            .putFloat("dim", c.dim)
             .apply()
     }
 

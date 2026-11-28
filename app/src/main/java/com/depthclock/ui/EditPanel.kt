@@ -104,6 +104,7 @@ fun EditPanel(clock: ClockConfig, hasSubject: Boolean, accent: Int, onAutoFit: (
 
         SliderRow("Size", clock.height, 0.10f..0.58f) { v -> Prefs.updateClock { it.copy(height = v) } }
         SliderRow("Position", clock.top, 0.04f..0.50f) { v -> Prefs.updateClock { it.copy(top = v) } }
+        SliderRow("Dim", clock.dim, 0f..1f) { v -> Prefs.updateClock { it.copy(dim = v) } }
         if (clock.style == ClockStyle.Tinted || clock.style == ClockStyle.Solid) {
             SliderRow("Opacity", clock.opacity, 0.3f..1f) { v -> Prefs.updateClock { it.copy(opacity = v) } }
         }

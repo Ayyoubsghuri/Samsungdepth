@@ -143,13 +143,23 @@ fun LockScreen(
         val light = remember(backdropBmp, clock.top, clock.height) {
             PhotoLayout.lightShare(backdropBmp, clock.top, clock.top + clock.height) > 0.35f
         }
-        val clockColor = when (clock.color) {
-            ClockColor.Auto -> if (light) darken(wallpaper.accent) else wallpaper.accent
+        // "Auto": a deep charcoal clock on light photos (like the iOS example), liquid glass on dark ones.
+        val autoDark = clock.style == ClockStyle.Auto && light && clock.color == ClockColor.White
+        val style = when {
+            clock.style != ClockStyle.Auto -> clock.style
+            light -> ClockStyle.Solid
+            else -> ClockStyle.Liquid
+        }
+        val clockColor = when {
+            autoDark -> android.graphics.Color.rgb(40, 40, 42)
+            clock.color == ClockColor.Auto -> if (light) darken(wallpaper.accent) else wallpaper.accent
             else -> clock.color.argb.toInt()
         }
+        val clockOpacity = if (autoDark) 0.96f else clock.opacity
         val screen = Rect(0f, 0f, w, h)
+        // Always a little dimmed (Customize › Dim); a bit more while music plays, like iOS.
         val dim by androidx.compose.animation.core.animateFloatAsState(
-            if (track != null && !editing) 1f else 0f, tween(450), label = "dim",
+            (clock.dim + if (track != null && !editing) 0.35f else 0f).coerceIn(0f, 1.2f), tween(450), label = "dim",
         )
         val clockTop = clock.top * h
         val unlockDistance = h * 0.18f
@@ -204,6 +214,7 @@ fun LockScreen(
                         dstSize = androidx.compose.ui.unit.IntSize(w.toInt(), h.toInt()),
                         filterQuality = FilterQuality.Low,
                     )
+                    photoPaint.colorFilter = mute(dim)
                     drawIntoCanvas { c -> drawPhoto(c.nativeCanvas, wallpaper.background, photo, w, h) }
                     // While music plays, dim the wallpaper (more toward the bottom) like iOS; the clock stays bright.
                     if (dim > 0f) drawRect(dimBrush(size.height, dim))
@@ -217,7 +228,7 @@ fun LockScreen(
                     )
                     drawIntoCanvas { c ->
                         painter.draw(
-                            c.nativeCanvas, clock.style, clockColor, clock.opacity, backdropBmp,
+                            c.nativeCanvas, style, clockColor, clockOpacity, backdropBmp,
                             android.graphics.RectF(0f, 0f, w, h), light,
                             photo = wallpaper.background, photoRect = photo,
                         )
@@ -229,6 +240,7 @@ fun LockScreen(
                             foreground,
                             dstOffset = IntOffset(dst.left.toInt(), dst.top.toInt()),
                             dstSize = androidx.compose.ui.unit.IntSize(dst.width.toInt(), dst.height.toInt()),
+                            colorFilter = muteCompose(dim),
                         )
                         if (dim > 0f) drawRect(dimBrush(size.height, dim), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
                         drawContext.canvas.restore()
@@ -239,7 +251,7 @@ fun LockScreen(
                 Text(
                     dateText,
                     color = when {
-                        clock.color == ClockColor.Black -> Color(0xFF111111)
+                        clock.color == ClockColor.Black || autoDark -> Color(0xFF1C1C1E)
                         clock.color == ClockColor.White && light -> Color(0xFF1C1C1E)
                         clock.color == ClockColor.White -> Color.White.copy(alpha = 0.92f)
                         else -> Color(clockColor)
@@ -361,10 +373,23 @@ private fun drawPhoto(canvas: android.graphics.Canvas, bmp: android.graphics.Bit
     canvas.restoreToCount(layer)
 }
 
-/** iOS-style media dimming: a light veil over the whole wallpaper that deepens toward the bottom. */
+/** iOS-style dimming: a light veil over the whole wallpaper that deepens toward the bottom. */
 private fun dimBrush(h: Float, amount: Float) = androidx.compose.ui.graphics.Brush.verticalGradient(
-    0f to Color.Black.copy(alpha = 0.10f * amount),
-    0.45f to Color.Black.copy(alpha = 0.16f * amount),
-    1f to Color.Black.copy(alpha = 0.50f * amount),
+    0f to Color.Black.copy(alpha = (0.09f * amount).coerceAtMost(0.2f)),
+    0.4f to Color.Black.copy(alpha = (0.16f * amount).coerceAtMost(0.3f)),
+    1f to Color.Black.copy(alpha = (0.46f * amount).coerceAtMost(0.62f)),
     startY = 0f, endY = h,
 )
+
+/** Slightly mutes the photo's colours as it dims, for the calm look of the iOS lock screen. */
+private fun muteMatrix(amount: Float) = android.graphics.ColorMatrix().apply {
+    setSaturation(1f - 0.22f * amount.coerceIn(0f, 1f))
+}
+
+private fun mute(amount: Float): android.graphics.ColorFilter? =
+    if (amount <= 0f) null else android.graphics.ColorMatrixColorFilter(muteMatrix(amount))
+
+private fun muteCompose(amount: Float): androidx.compose.ui.graphics.ColorFilter? =
+    if (amount <= 0f) null else androidx.compose.ui.graphics.ColorFilter.colorMatrix(
+        androidx.compose.ui.graphics.ColorMatrix(muteMatrix(amount).array)
+    )

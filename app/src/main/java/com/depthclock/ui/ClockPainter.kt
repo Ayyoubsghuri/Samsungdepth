@@ -30,7 +30,9 @@ class ClockPainter(private val density: Float) {
 
     /** GPU liquid glass (Android 13+); older phones fall back to frosted glass. */
     private val liquid: LiquidGlass? =
-        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { LiquidGlass() }.getOrNull() else null
+        if (android.os.Build.VERSION.SDK_INT >= 33) runCatching { LiquidGlass() }
+            .onFailure { android.util.Log.w("DepthClock", "Liquid glass unavailable", it) }.getOrNull()
+        else null
     private val refPath = Path()
     private val bounds = RectF()
     private val refBounds = RectF()

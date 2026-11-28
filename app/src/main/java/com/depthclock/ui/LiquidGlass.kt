@@ -188,47 +188,42 @@ uniform float refraction;
 uniform float4 tint;
 uniform float lightBg;
 
-float dist(float2 p) { return (sdf.eval(p).r - 0.5) * 2.0 * range; }
+float dist(float2 p) { return (float(sdf.eval(p).r) - 0.5) * 2.0 * range; }
 
 half4 main(float2 p) {
     float sd = dist(p);
-    float2 grad = float2(dist(p + float2(eps, 0.0)) - dist(p - float2(eps, 0.0)),
-                         dist(p + float2(0.0, eps)) - dist(p - float2(0.0, eps)));
-    float2 inward = grad / max(length(grad), 1e-4);
-    float2 n = -inward;                                  // points out of the glass
+    float gx = dist(p + float2(eps, 0.0)) - dist(p - float2(eps, 0.0));
+    float gy = dist(p + float2(0.0, eps)) - dist(p - float2(0.0, eps));
+    float gl = max(length(float2(gx, gy)), 0.0001);
+    float2 n = -float2(gx, gy) / gl;                     // points out of the glass
 
     float t = clamp(sd / bevel, 0.0, 1.0);               // 0 at the rim, 1 in the middle
     float edge = 1.0 - t;
     float curve = edge * edge;                           // rounded-slab profile
 
-    // Refraction: near the rim the glass bends the photo; slight colour split like real glass.
+    // Refraction near the rim, with a slight colour split like real glass.
     float2 off = n * refraction * curve;
-    half3 bg = half3(
-        photo.eval(p + off * 1.00).r,
-        photo.eval(p + off * 1.06).g,
-        photo.eval(p + off * 1.12).b);
-    half3 frost = blur.eval(p + off).rgb;
-    half3 col = mix(bg, frost, 0.35);
+    float3 bg = float3(
+        float(photo.eval(p + off).r),
+        float(photo.eval(p + off * 1.06).g),
+        float(photo.eval(p + off * 1.12).b));
+    float3 frost = float3(blur.eval(p + off).rgb);
+    float3 col = mix(bg, frost, 0.35);
 
-    // Tint and a touch of milkiness.
-    col = mix(col, half3(tint.rgb), half(tint.a));
-    col = mix(col * 0.94 + 0.05, col, half(lightBg));
+    col = mix(col, tint.rgb, tint.a);
+    col = mix(col * 0.94 + 0.05, col, lightBg);
 
-    // Thickness: edges darken a little (more on light photos so the numerals stay readable).
     float shade = pow(edge, 1.6) * mix(0.22, 0.18, lightBg);
-    col *= half(1.0 - shade);
+    col = col * (1.0 - shade);
 
-    // Specular highlights: a strong one on edges facing the light (top-left) and a softer
-    // bounce on the opposite rim, plus a thin bright line right at the edge.
     float2 L = normalize(float2(-0.55, -0.85));
-    // On light photos the glass is charcoal and the highlights are quieter, like the iOS clock.
     float k = mix(1.0, 0.4, lightBg);
     float spec = pow(max(dot(n, L), 0.0), 2.0) * pow(edge, 5.0) * 1.1 * k;
     float bounce = pow(max(dot(n, -L), 0.0), 2.0) * pow(edge, 7.0) * 0.45 * k;
-    float rimLine = smoothstep(2.5, 0.0, sd) * 0.35 * k;
-    col += half(spec + bounce + rimLine);
+    float rimLine = (1.0 - smoothstep(0.0, 2.5, sd)) * 0.35 * k;
+    col = col + (spec + bounce + rimLine);
 
-    return half4(clamp(col, 0.0, 1.0), 1.0);
+    return half4(half3(clamp(col, 0.0, 1.0)), 1.0);
 }
 """
     }
