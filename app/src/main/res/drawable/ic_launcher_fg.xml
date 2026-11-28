@@ -1,0 +1,9 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- tall "1" behind a hill: the clock tucked behind the subject -->
+    <path android:fillColor="#99E8EEF8"
+        android:pathData="M40,34h8v34h-8z M58,34h12v8h-4v26h-8z" />
+    <path android:fillColor="@color/icon_fg"
+        android:pathData="M26,80 C38,58 52,54 62,62 C70,68 76,64 82,58 L82,82 L26,82z" />
+</vector>

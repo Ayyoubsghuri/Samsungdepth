@@ -1,0 +1,92 @@
+package com.depthclock
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** How the clock numerals are painted. */
+enum class ClockStyle { Glass, Tinted, Solid }
+
+/** Clock typefaces, all tall and condensed like the iOS lock screen clock. */
+enum class ClockFont(val label: String) { Thin("Thin"), Regular("Regular"), Bold("Bold"), Classic("Classic") }
+
+/** Clock colours. [Auto] takes a colour from the wallpaper. */
+enum class ClockColor(val argb: Long) {
+    White(0xFFFFFFFF), Auto(0), Pink(0xFFF3B6F0), Blue(0xFFB8D8FF), Mint(0xFFBFF5DA),
+    Amber(0xFFFFD79A), Coral(0xFFFFB0A0), Black(0xFF111111),
+}
+
+data class ClockConfig(
+    val style: ClockStyle = ClockStyle.Glass,
+    val font: ClockFont = ClockFont.Thin,
+    val color: ClockColor = ClockColor.White,
+    /** Top of the clock, as a fraction of the screen height. */
+    val top: Float = 0.125f,
+    /** Height of the numerals, as a fraction of the screen height. */
+    val height: Float = 0.21f,
+    /** Draw the photo's subject in front of the clock. */
+    val depth: Boolean = true,
+    /** Opacity of the clock fill (Solid and Tinted). */
+    val opacity: Float = 0.9f,
+)
+
+data class LockOptions(
+    val enabled: Boolean = false,
+    /** Close the lock screen as soon as the phone is unlocked by fingerprint or face. */
+    val closeOnBiometric: Boolean = false,
+    /** Also set the chosen photo as the Samsung lock screen wallpaper (seen behind the PIN pad). */
+    val setSystemWallpaper: Boolean = true,
+)
+
+object Prefs {
+    private lateinit var sp: SharedPreferences
+    private val _clock = MutableStateFlow(ClockConfig())
+    private val _options = MutableStateFlow(LockOptions())
+    val clock: StateFlow<ClockConfig> = _clock.asStateFlow()
+    val options: StateFlow<LockOptions> = _options.asStateFlow()
+
+    fun init(context: Context) {
+        if (::sp.isInitialized) return
+        sp = context.getSharedPreferences("depth", Context.MODE_PRIVATE)
+        val d = ClockConfig()
+        _clock.value = ClockConfig(
+            style = enumOr(sp.getString("style", null), d.style),
+            font = enumOr(sp.getString("font", null), d.font),
+            color = enumOr(sp.getString("color", null), d.color),
+            top = sp.getFloat("top", d.top),
+            height = sp.getFloat("height", d.height),
+            depth = sp.getBoolean("depth", d.depth),
+            opacity = sp.getFloat("opacity", d.opacity),
+        )
+        val o = LockOptions()
+        _options.value = LockOptions(
+            enabled = sp.getBoolean("enabled", o.enabled),
+            closeOnBiometric = sp.getBoolean("closeOnBiometric", o.closeOnBiometric),
+            setSystemWallpaper = sp.getBoolean("setSystemWallpaper", o.setSystemWallpaper),
+        )
+    }
+
+    fun updateClock(transform: (ClockConfig) -> ClockConfig) {
+        val c = transform(_clock.value)
+        _clock.value = c
+        sp.edit()
+            .putString("style", c.style.name).putString("font", c.font.name).putString("color", c.color.name)
+            .putFloat("top", c.top).putFloat("height", c.height).putBoolean("depth", c.depth)
+            .putFloat("opacity", c.opacity)
+            .apply()
+    }
+
+    fun updateOptions(transform: (LockOptions) -> LockOptions) {
+        val o = transform(_options.value)
+        _options.value = o
+        sp.edit()
+            .putBoolean("enabled", o.enabled).putBoolean("closeOnBiometric", o.closeOnBiometric)
+            .putBoolean("setSystemWallpaper", o.setSystemWallpaper)
+            .apply()
+    }
+
+    private inline fun <reified E : Enum<E>> enumOr(name: String?, default: E): E =
+        enumValues<E>().firstOrNull { it.name == name } ?: default
+}

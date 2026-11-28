@@ -1,0 +1,189 @@
+package com.depthclock.ui
+
+import android.graphics.Bitmap
+import android.graphics.BlurMaskFilter
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorMatrix
+import android.graphics.ColorMatrixColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.Typeface
+import com.depthclock.ClockStyle
+
+/**
+ * Paints the big lock screen clock. The numerals are turned into a path and stretched to
+ * fill the requested box (like the iOS clock, which grows taller rather than wider), then
+ * painted as frosted glass: a blurred, brightened copy of the wallpaper clipped to the
+ * numerals, a light tint, and bright bevelled rims that catch the light at the top-left.
+ */
+class ClockPainter(private val density: Float) {
+
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = BASE_SIZE }
+    private val path = Path()
+    private val refPath = Path()
+    private val bounds = RectF()
+    private val refBounds = RectF()
+    private val matrix = Matrix()
+    private var key: Any? = null
+
+    private val mask = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+    private val frost = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
+        xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
+        colorFilter = ColorMatrixColorFilter(ColorMatrix().apply {
+            setSaturation(0.85f)
+            postConcat(ColorMatrix(floatArrayOf(
+                0.72f, 0f, 0f, 0f, 72f,
+                0f, 0.72f, 0f, 0f, 72f,
+                0f, 0f, 0.72f, 0f, 72f,
+                0f, 0f, 0f, 1f, 0f,
+            )))
+        })
+    }
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
+    private val glow = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeJoin = Paint.Join.ROUND }
+    private val hairline = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val shadow = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val bgDst = RectF()
+
+    /** The numerals' path in screen coordinates after the last [layout]. */
+    val outline: Path get() = path
+    val outlineBounds: RectF get() = bounds
+
+    /**
+     * Lays [text] out to be [height] px tall and at most [maxWidth] px wide, centred on [centerX],
+     * with its top at [top]. Cached, so it's cheap to call every frame.
+     */
+    fun layout(text: String, typeface: Typeface, centerX: Float, top: Float, maxWidth: Float, height: Float) {
+        val k = listOf(text, typeface, centerX, top, maxWidth, height)
+        if (k == key) return
+        key = k
+        textPaint.typeface = typeface
+
+        // Size from a reference with the same shape ("00:00") so the clock doesn't change width every minute.
+        val ref = text.replace(Regex("\\d"), "0")
+        buildPath(ref, refPath)
+        refPath.computeBounds(refBounds, true)
+        buildPath(text, path)
+        path.computeBounds(bounds, true)
+
+        val sy = height / refBounds.height()
+        // Natural width at that height; squeeze only if it would overflow the screen.
+        val sx = minOf(sy, maxWidth / refBounds.width())
+        matrix.reset()
+        matrix.setTranslate(-bounds.centerX(), -refBounds.top)
+        matrix.postScale(sx, sy)
+        matrix.postTranslate(centerX, top)
+        path.transform(matrix)
+        path.computeBounds(bounds, true)
+    }
+
+    private val colonPath = Path()
+    private val colonBounds = RectF()
+
+    /** The time as a path, with the colon's square dots swapped for round ones like iOS. */
+    private fun buildPath(text: String, out: Path) {
+        out.reset()
+        val i = text.indexOf(':')
+        if (i < 0) {
+            textPaint.getTextPath(text, 0, text.length, 0f, 0f, out)
+            return
+        }
+        val tmp = Path()
+        textPaint.getTextPath(text, 0, i, 0f, 0f, tmp)
+        out.addPath(tmp)
+        val colonX = textPaint.measureText(text, 0, i)
+        textPaint.getTextPath(":", 0, 1, colonX, 0f, colonPath)
+        colonPath.computeBounds(colonBounds, true)
+        val r = colonBounds.width() * 0.62f
+        val cx = colonBounds.centerX()
+        out.addCircle(cx, colonBounds.top + colonBounds.width() / 2, r, Path.Direction.CW)
+        out.addCircle(cx, colonBounds.bottom - colonBounds.width() / 2, r, Path.Direction.CW)
+        val afterX = textPaint.measureText(text, 0, i + 1)
+        textPaint.getTextPath(text, i + 1, text.length, afterX, 0f, tmp)
+        out.addPath(tmp)
+    }
+
+    fun draw(
+        canvas: Canvas,
+        style: ClockStyle,
+        color: Int,
+        opacity: Float,
+        backdrop: Bitmap,
+        backdropDst: RectF,
+    ) {
+        val d = density
+        val strokeScale = (bounds.height() / (180f * d)).coerceIn(0.6f, 1.8f)
+
+        // Soft shadow so the glass lifts off the photo.
+        shadow.color = Color.argb(if (style == ClockStyle.Solid) 40 else 55, 0, 0, 0)
+        shadow.maskFilter = BlurMaskFilter(16f * d * strokeScale, BlurMaskFilter.Blur.NORMAL)
+        canvas.save()
+        canvas.translate(0f, 4f * d)
+        canvas.drawPath(path, shadow)
+        canvas.restore()
+
+        if (style == ClockStyle.Solid) {
+            fill.shader = null
+            fill.color = withAlpha(color, opacity)
+            canvas.drawPath(path, fill)
+            return
+        }
+
+        // 1. Frosted glass: the blurred wallpaper, brightened, seen only through the numerals.
+        val layer = canvas.saveLayer(bounds.left - 4, bounds.top - 4, bounds.right + 4, bounds.bottom + 4, null)
+        canvas.drawPath(path, mask)
+        bgDst.set(backdropDst)
+        canvas.drawBitmap(backdrop, null, bgDst, frost)
+        canvas.restoreToCount(layer)
+
+        // 2. Tint, a little lighter at the top like light coming through glass.
+        val tintTop = if (style == ClockStyle.Tinted) 0.62f * opacity else 0.22f
+        val tintBottom = if (style == ClockStyle.Tinted) 0.42f * opacity else 0.06f
+        fill.shader = LinearGradient(
+            0f, bounds.top, 0f, bounds.bottom,
+            withAlpha(color, tintTop), withAlpha(color, tintBottom), Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(path, fill)
+
+        // 3. Bevelled rims, drawn inside the numerals only.
+        canvas.save()
+        canvas.clipPath(path)
+        glow.strokeWidth = 9f * d * strokeScale
+        glow.maskFilter = BlurMaskFilter(5f * d * strokeScale, BlurMaskFilter.Blur.NORMAL)
+        glow.shader = LinearGradient(
+            bounds.left, bounds.top, bounds.right, bounds.bottom,
+            intArrayOf(0x66FFFFFF, 0x14FFFFFF, 0x08FFFFFF, 0x40FFFFFF),
+            floatArrayOf(0f, 0.4f, 0.65f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(path, glow)
+
+        rim.strokeWidth = 3.2f * d * strokeScale
+        rim.shader = LinearGradient(
+            bounds.left, bounds.top, bounds.right, bounds.bottom,
+            intArrayOf(0xF2FFFFFF.toInt(), 0x59FFFFFF, 0x1AFFFFFF, 0x8CFFFFFF.toInt()),
+            floatArrayOf(0f, 0.35f, 0.62f, 1f), Shader.TileMode.CLAMP,
+        )
+        canvas.drawPath(path, rim)
+        canvas.restore()
+
+        // 4. A faint outer edge so light numerals still read on light skies.
+        hairline.strokeWidth = 0.8f * d
+        hairline.color = Color.argb(70, 255, 255, 255)
+        canvas.drawPath(path, hairline)
+    }
+
+    private fun withAlpha(color: Int, a: Float): Int =
+        Color.argb((a.coerceIn(0f, 1f) * 255).toInt(), Color.red(color), Color.green(color), Color.blue(color))
+
+    private companion object {
+        const val BASE_SIZE = 400f
+    }
+}
