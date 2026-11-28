@@ -94,8 +94,8 @@ fun EditPanel(clock: ClockConfig, hasSubject: Boolean, accent: Int, onDone: () -
             }
         }
 
-        SliderRow("Size", clock.height, 0.10f..0.36f) { v -> Prefs.updateClock { it.copy(height = v) } }
-        SliderRow("Position", clock.top, 0.06f..0.50f) { v -> Prefs.updateClock { it.copy(top = v) } }
+        SliderRow("Size", clock.height, 0.10f..0.58f) { v -> Prefs.updateClock { it.copy(height = v) } }
+        SliderRow("Position", clock.top, 0.04f..0.50f) { v -> Prefs.updateClock { it.copy(top = v) } }
         if (clock.style != ClockStyle.Glass) {
             SliderRow("Opacity", clock.opacity, 0.3f..1f) { v -> Prefs.updateClock { it.copy(opacity = v) } }
         }

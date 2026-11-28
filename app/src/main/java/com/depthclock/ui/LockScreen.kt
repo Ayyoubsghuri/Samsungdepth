@@ -180,7 +180,7 @@ fun LockScreen(
                     painter.layout(
                         timeText, typeface,
                         centerX = size.width / 2, top = clockTop,
-                        maxWidth = size.width - 28.dp.toPx(), height = clock.height * size.height,
+                        maxWidth = size.width - 48.dp.toPx(), height = clock.height * size.height,
                     )
                     drawIntoCanvas { c ->
                         painter.draw(

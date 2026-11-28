@@ -23,9 +23,9 @@ data class ClockConfig(
     val font: ClockFont = ClockFont.Thin,
     val color: ClockColor = ClockColor.White,
     /** Top of the clock, as a fraction of the screen height. */
-    val top: Float = 0.125f,
+    val top: Float = 0.085f,
     /** Height of the numerals, as a fraction of the screen height. */
-    val height: Float = 0.21f,
+    val height: Float = 0.42f,
     /** Draw the photo's subject in front of the clock. */
     val depth: Boolean = true,
     /** Opacity of the clock fill (Solid and Tinted). */
@@ -55,8 +55,9 @@ object Prefs {
             style = enumOr(sp.getString("style", null), d.style),
             font = enumOr(sp.getString("font", null), d.font),
             color = enumOr(sp.getString("color", null), d.color),
-            top = sp.getFloat("top", d.top),
-            height = sp.getFloat("height", d.height),
+            // Version 1.2 and older used a small clock; move untouched settings to the new tall default.
+            top = sp.getFloat("top", d.top).let { if (it == 0.125f) d.top else it },
+            height = sp.getFloat("height", d.height).let { if (it == 0.21f) d.height else it },
             depth = sp.getBoolean("depth", d.depth),
             opacity = sp.getFloat("opacity", d.opacity),
         )

@@ -25,6 +25,9 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,7 +50,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.media3.common.Player
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.depthclock.media.NowPlaying
@@ -57,12 +62,12 @@ import kotlinx.coroutines.delay
 /** The glass "Now Playing" card, modelled on the iOS lock screen player. */
 @Composable
 fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(28.dp)
     Column(
         modifier
             .fillMaxWidth()
-            .glass(shape, Color(0x59000000))
-            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .glass(shape, Color(0x47000000))
+            .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -74,12 +79,12 @@ fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Mod
         ) {
             val artShape = RoundedCornerShape(10.dp)
             Box(
-                Modifier.size(58.dp).clip(artShape).background(Color(0x33FFFFFF)),
+                Modifier.size(54.dp).clip(artShape).background(Color(0x33FFFFFF)),
                 contentAlignment = Alignment.Center,
             ) {
                 val art = remember(track.art) { track.art?.asImageBitmap() }
-                if (art != null) Image(art, null, Modifier.size(58.dp), contentScale = ContentScale.Crop)
-                else Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(0.7f), modifier = Modifier.size(28.dp))
+                if (art != null) Image(art, null, Modifier.size(54.dp), contentScale = ContentScale.Crop)
+                else Icon(Icons.Rounded.MusicNote, null, tint = Color.White.copy(0.7f), modifier = Modifier.size(26.dp))
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -88,8 +93,8 @@ fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Mod
                     fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    track.artist, color = Color.White.copy(alpha = 0.62f), fontFamily = Inter,
-                    fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    track.artist, color = Color.White.copy(alpha = 0.6f), fontFamily = Inter,
+                    fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
@@ -99,19 +104,33 @@ fun NowPlayingCard(track: Track, onOpenApp: () -> Unit, modifier: Modifier = Mod
             )
         }
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
         Progress(track)
-        Spacer(Modifier.height(8.dp))
 
         Row(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ControlButton(Icons.Rounded.FastRewind, 38, alpha = 0.75f) { NowPlaying.previous() }
-            ControlButton(if (track.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 50) { NowPlaying.playPause() }
-            ControlButton(Icons.Rounded.FastForward, 38) { NowPlaying.next() }
+            SmallToggle(Icons.Rounded.Shuffle, track.shuffle) { NowPlaying.toggleShuffle() }
+            ControlButton(Icons.Rounded.FastRewind, 36) { NowPlaying.previous() }
+            ControlButton(if (track.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, 46) { NowPlaying.playPause() }
+            ControlButton(Icons.Rounded.FastForward, 36) { NowPlaying.next() }
+            SmallToggle(
+                if (track.repeat == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                track.repeat != Player.REPEAT_MODE_OFF,
+            ) { NowPlaying.cycleRepeat() }
         }
+    }
+}
+
+@Composable
+private fun SmallToggle(icon: ImageVector, active: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(50)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, null, tint = Color.White.copy(alpha = if (active) 1f else 0.45f), modifier = Modifier.size(22.dp))
     }
 }
 
@@ -143,11 +162,13 @@ private fun Progress(track: Track) {
     val fraction = if (dragging) dragFraction else (now.toFloat() / duration).coerceIn(0f, 1f)
     val shown = if (dragging) (dragFraction * duration).toLong() else now
 
-    Column {
+    val timeStyle = Modifier.width(44.dp)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(time(shown), color = Color.White.copy(0.55f), fontFamily = Inter, fontSize = 12.sp, modifier = timeStyle)
         Canvas(
             Modifier
-                .fillMaxWidth()
-                .height(22.dp)
+                .weight(1f)
+                .height(24.dp)
                 .pointerInput(track.durationMs) {
                     detectTapGestures { o ->
                         if (track.durationMs > 0) NowPlaying.seekTo((o.x / size.width * duration).toLong())
@@ -171,15 +192,13 @@ private fun Progress(track: Track) {
             val y = (size.height - h) / 2
             val r = CornerRadius(h / 2)
             drawRoundRect(Color.White.copy(alpha = 0.22f), Offset(0f, y), Size(size.width, h), r)
-            drawRoundRect(Color.White.copy(alpha = 0.75f), Offset(0f, y), Size(size.width * fraction, h), r)
+            drawRoundRect(Color.White.copy(alpha = 0.8f), Offset(0f, y), Size(size.width * fraction, h), r)
         }
-        Row(Modifier.fillMaxWidth()) {
-            Text(time(shown), color = Color.White.copy(0.55f), fontFamily = Inter, fontSize = 12.sp)
-            Spacer(Modifier.weight(1f))
-            if (track.durationMs > 0) {
-                Text("−" + time(track.durationMs - shown), color = Color.White.copy(0.55f), fontFamily = Inter, fontSize = 12.sp)
-            }
-        }
+        Text(
+            if (track.durationMs > 0) "−" + time(track.durationMs - shown) else "",
+            color = Color.White.copy(0.55f), fontFamily = Inter, fontSize = 12.sp,
+            textAlign = TextAlign.End, modifier = timeStyle,
+        )
     }
 }
 

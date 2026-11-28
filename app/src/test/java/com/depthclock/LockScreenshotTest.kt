@@ -92,7 +92,7 @@ class LockScreenshotTest {
     }
 
     @Test fun glassThin() = shot("glass_thin", ClockConfig())
-    @Test fun glassBoldMusic() = shot("glass_bold_music", ClockConfig(font = ClockFont.Bold, height = 0.24f), track)
+    @Test fun glassBoldMusic() = shot("glass_bold_music", ClockConfig(font = ClockFont.Bold), track.copy(shuffle = true))
     @Test fun solidBlack() = shot("solid_black", ClockConfig(style = ClockStyle.Solid, color = ClockColor.Black, font = ClockFont.Regular))
     @Test fun tintedAuto() = shot("tinted_auto", ClockConfig(style = ClockStyle.Tinted, color = ClockColor.Auto))
     @Test fun editor() = shot("editor", ClockConfig(), editing = true)

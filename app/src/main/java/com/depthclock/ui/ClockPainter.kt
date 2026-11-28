@@ -82,6 +82,12 @@ class ClockPainter(private val density: Float) {
         matrix.postScale(sx, sy)
         matrix.postTranslate(centerX, top)
         path.transform(matrix)
+        if (hasDots) {
+            matrix.mapPoints(dots)
+            val r = dotR * sx * 1.15f
+            path.addCircle(dots[0], dots[1], r, Path.Direction.CW)
+            path.addCircle(dots[2], dots[3], r, Path.Direction.CW)
+        }
         path.computeBounds(bounds, true)
     }
 
@@ -89,8 +95,13 @@ class ClockPainter(private val density: Float) {
     private val colonBounds = RectF()
 
     /** The time as a path, with the colon's square dots swapped for round ones like iOS. */
+    private val dots = FloatArray(4)
+    private var dotR = 0f
+    private var hasDots = false
+
     private fun buildPath(text: String, out: Path) {
         out.reset()
+        hasDots = false
         val i = text.indexOf(':')
         if (i < 0) {
             textPaint.getTextPath(text, 0, text.length, 0f, 0f, out)
@@ -102,10 +113,11 @@ class ClockPainter(private val density: Float) {
         val colonX = textPaint.measureText(text, 0, i)
         textPaint.getTextPath(":", 0, 1, colonX, 0f, colonPath)
         colonPath.computeBounds(colonBounds, true)
-        val r = colonBounds.width() * 0.62f
-        val cx = colonBounds.centerX()
-        out.addCircle(cx, colonBounds.top + colonBounds.width() / 2, r, Path.Direction.CW)
-        out.addCircle(cx, colonBounds.bottom - colonBounds.width() / 2, r, Path.Direction.CW)
+        // Remember the dots; they're added as true circles after stretching (see layout).
+        dotR = colonBounds.width() * 0.62f
+        dots[0] = colonBounds.centerX(); dots[1] = colonBounds.top + colonBounds.width() / 2
+        dots[2] = colonBounds.centerX(); dots[3] = colonBounds.bottom - colonBounds.width() / 2
+        hasDots = true
         val afterX = textPaint.measureText(text, 0, i + 1)
         textPaint.getTextPath(text, i + 1, text.length, afterX, 0f, tmp)
         out.addPath(tmp)

@@ -39,6 +39,9 @@ data class Track(
     val playing: Boolean,
     val packageName: String,
     val sessionActivity: PendingIntent?,
+    val shuffle: Boolean = false,
+    /** One of Player.REPEAT_MODE_OFF / _ALL / _ONE. */
+    val repeat: Int = 0,
 ) {
     fun positionNow(): Long {
         if (!playing) return positionMs
@@ -125,6 +128,8 @@ object NowPlaying {
             playing = c.isPlaying || (c.playWhenReady && c.playbackState == Player.STATE_BUFFERING),
             packageName = PLAYER_PACKAGE,
             sessionActivity = c.sessionActivity,
+            shuffle = c.shuffleModeEnabled,
+            repeat = c.repeatMode,
         )
     }
 
@@ -179,6 +184,17 @@ object NowPlaying {
 
     /** Restarts the song if past 3 s, otherwise goes to the previous one (like iOS). */
     fun previous() { controller?.seekToPrevious() }
+
+    fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+
+    fun cycleRepeat() {
+        val c = controller ?: return
+        c.repeatMode = when (c.repeatMode) {
+            Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+            else -> Player.REPEAT_MODE_OFF
+        }
+    }
 
     fun seekTo(ms: Long) { controller?.seekTo(ms) }
 }
